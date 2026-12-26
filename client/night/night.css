@@ -1,0 +1,48 @@
+.night{position:absolute;inset:0;overflow:hidden;font-family:Figtree,system-ui,sans-serif;color:#fff3d0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:default;z-index:5}
+.night button{font:inherit;color:inherit;border:0;cursor:pointer}
+.night button:focus-visible{outline:3px solid #ffcd1c;outline-offset:3px}
+.night [hidden]{display:none!important}
+.night h1,.night h2,.night .big{font-family:"Dela Gothic One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+.night-top{position:absolute;inset:max(14px,env(safe-area-inset-top)) 16px auto;display:flex;gap:10px;align-items:flex-start;pointer-events:none}
+.night-top>*{background:#1c1710;border-radius:12px;padding:8px 14px;font-weight:800;pointer-events:auto}
+.night-clock{font-variant-numeric:tabular-nums;font-size:clamp(20px,3vw,30px);color:#ff6a6a}
+.night-clock small{display:block;font:600 13px/1.3 Figtree,sans-serif;color:#fff3d0}
+.night-gap{flex:1;background:none!important;pointer-events:none!important}
+.night-icon{min-width:44px;min-height:44px;font-size:15px!important}
+.night-mid{position:absolute;inset:calc(max(14px,env(safe-area-inset-top)) + 74px) 16px auto;display:grid;gap:12px;pointer-events:none}
+.night-chore{justify-self:start;max-width:min(290px,70vw);background:#fff6dc;color:#1c1710;border-radius:12px;padding:10px 14px;transform:rotate(-1.5deg);box-shadow:0 5px 0 #0005;pointer-events:none}
+.night-chore b{display:block;font-weight:800;font-size:18px}
+.night-bar{height:8px;border-radius:4px;background:#1c171033;margin-top:8px;overflow:hidden}.night-bar i{display:block;height:100%;width:0;background:#d81e18}
+.night-low{position:absolute;inset:auto 0 max(3.5%,env(safe-area-inset-bottom));display:grid;justify-items:center;gap:14px;padding:0 16px;pointer-events:none}
+.night-sub{background:#06211fe0;border-radius:14px;padding:12px 20px;font-size:clamp(17px,2.3vw,24px);font-weight:600;line-height:1.35;max-width:min(620px,100%);justify-self:center;text-align:center;text-wrap:balance;min-height:1.35em}
+.night-sub:empty{display:none}
+.night-press{pointer-events:auto;background:#d81e18!important;color:#fff!important;border-radius:12px;padding:10px 22px;font-weight:800!important;font-size:clamp(16px,2vw,20px)!important;line-height:1.2!important;box-shadow:0 4px 0 #0005}
+.night-press small{display:block;font-weight:600;font-size:15px}
+.night-sign{position:absolute;transform:translate(-50%,-50%) rotate(-3deg);background:#fff6dc;color:#1c1710;border:5px solid #0f5654;border-radius:8px;padding:14px 22px;text-align:center;pointer-events:none;white-space:nowrap;box-shadow:0 8px 0 #0004;font-weight:800;animation:night-drop .35s cubic-bezier(.3,1.6,.5,1)}
+.night-sign .big{font-size:clamp(24px,3.6vw,40px)}
+.night-crash{position:absolute;transform:translate(-50%,-78%);width:min(380px,86vw);background:#fff6dc;color:#1c1710;border-radius:10px;overflow:hidden;box-shadow:0 14px 40px #0009;pointer-events:auto}
+.night-crash header{background:#0f5654;color:#fff3d0;padding:8px 14px;font-weight:800}
+.night-crash p{margin:16px 14px;white-space:pre-line;line-height:1.4}
+.night-crash div{display:flex;gap:10px;justify-content:center;padding:0 14px 16px}
+.night-crash button{background:#1c1710;color:#fff3d0;border-radius:8px;padding:10px 18px;font-weight:800;min-height:44px}
+.night-crash button:first-child{background:#d81e18;color:#fff}
+.night-coin{position:absolute;font-family:"Dela Gothic One",Impact,sans-serif;color:#ffcd1c;font-size:30px;pointer-events:none;text-shadow:0 3px 0 #0008;animation:night-up 1.2s ease-out forwards}
+.night-fade{position:absolute;inset:0;background:#120a04;opacity:0;pointer-events:none}
+.night-over{position:absolute;inset:0;display:grid;place-items:center;overflow:auto;padding:20px;background:#120a04b8;touch-action:auto}
+.night-card{background:#fff6dc;color:#1c1710;border-radius:16px;padding:clamp(20px,4vw,40px);width:min(620px,100%);display:grid;gap:14px;box-shadow:0 20px 60px #000a}
+.night-card.cert{border:10px double #0f5654;text-align:center;justify-items:center}
+.night-card.fired{border-color:#d81e18}
+.night-card h2{font-size:clamp(28px,5vw,44px);text-wrap:balance}
+.night-card p{margin:0;line-height:1.5;font-size:17px;max-width:52ch}
+.night-kind{font-weight:800;color:#0f5654}.fired .night-kind{color:#b0140f}
+.night-card dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin:4px 0;width:100%}
+.night-card dt{font-size:14px}.night-card dd{margin:0;font-weight:800;font-size:22px}
+.night-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.night-row button{background:#0f5654;color:#fff3d0;border-radius:12px;padding:12px 22px;font-weight:800;min-height:48px;box-shadow:0 4px 0 #0004}
+.night-row button.main{background:#d81e18;color:#fff}
+@keyframes night-drop{from{transform:translate(-50%,-160%) rotate(9deg)}}
+@keyframes night-up{to{transform:translateY(-70px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.night-sign,.night-coin{animation-duration:.01s}.night-coin{animation-duration:1.2s}}
+@media (min-width:1240px){.night-mid{inset-block-start:max(14px,env(safe-area-inset-top))}.night-chore{position:absolute;top:74px;left:0}}
+@media (max-width:560px){.night-top{gap:6px}.night-top>*{white-space:nowrap}.night-chore{font-size:14px}.night-top>*{padding:8px 10px}}
+@media (max-height:520px){.night-low{gap:8px}.night-sub{padding:6px 14px;font-size:16px}}

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Don't Press the Button</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="A party game for 3 to 6 felt puppets and one red button.">
+<meta name="theme-color" content="#ffcd1c">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect y='14' width='32' height='18' rx='5' fill='%23ffcd1c'/><ellipse cx='16' cy='16' rx='13' ry='5' fill='%231c1710'/><path d='M6 14a10 9 0 0 1 20 0v1a10 4 0 0 1-20 0z' fill='%23d81e18'/></svg>">
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="stage" aria-label="The table"></canvas>
+<div id="tags" aria-hidden="true"></div>
+<div id="hud" hidden></div>
+<div id="screen"></div>
+<div id="nightroot" hidden></div>
+<div id="sheet" hidden></div>
+<div id="toast" role="status" hidden></div>
+<div id="cursor" hidden></div>
+<noscript>This game needs JavaScript. The button insists.</noscript>
+<script type="module" src="/main.js"></script>
+</body>
+</html>

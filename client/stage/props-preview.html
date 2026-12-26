@@ -1,0 +1,81 @@
+<!doctype html><meta charset="utf-8"><title>Event preview</title>
+<style>@font-face{font-family:Figtree;font-weight:600;src:url(/fonts/figtree/figtree-latin-600-normal.woff2)}@font-face{font-family:"Dela Gothic One";src:url(/fonts/dela/dela-gothic-one-latin-400-normal.woff2)}html,body{margin:0;height:100%;background:#222}canvas{width:100vw;height:100vh;display:block}nav{position:fixed;top:8px;left:8px;display:flex;flex-wrap:wrap;gap:4px}button{font:600 13px Figtree}</style>
+<canvas id="c"></canvas><nav></nav>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+// Plays any event on the real stage. ?view=seat for first person, &q=low for quality.
+// Stills: window.shot('ducks', 6) runs an event to six seconds and draws one frame.
+import { createStage } from './stage.js';
+import { EVENTS } from '/shared/events.js';
+import { CONFIG } from '/shared/config.js';
+import { CHARACTERS } from '/shared/characters.js';
+import { restHand } from '/shared/layout.js';
+const q = new URLSearchParams(location.search), n = +(q.get('n') || 5);
+await Promise.all([document.fonts.load('600 20px Figtree'), document.fonts.load('20px "Dela Gothic One"')]);
+const stage = await createStage(document.getElementById('c'), { quality: q.get('q') || 'medium' });
+const order = (q.get('order') || (q.get('view') === 'seat' ? 'fern,edna,pip,mina,gus,otto' : 'edna,otto,pip,mina,gus,fern')).split(',').slice(0, n);
+const who = q.get('who') || 'mina';
+const fit = () => stage.resize(innerWidth, innerHeight, 1);
+fit(); addEventListener('resize', fit);
+let S;
+function reset() {
+  S = { now: 1e5, phase: 'event', phaseAt: 1e5, phaseEnds: 1e9, turn: who, heat: 1, pot: 2, lamps: 5, presses: 8, mustPress: false, buttons: 1, lap: { lights: 0, voices: 0, twobuttons: 0 }, water: 0, twice: false, danger: false, hot: false, lifted: null, events: [], offers: [], goose: null, result: null,
+    players: order.map((c, i) => ({ id: c, char: c, name: CHARACTERS.find((x) => x.id === c).name, seat: i, coins: [5, 7, 9, 4, 14, 8][i], missing: 0, tiny: 0, umbrella: false })) };
+  stage.setState(null);
+  stage.setPlayers(S.players, n);
+  stage.setView({ kind: q.get('view') || 'room', pid: order[0] });
+  S.players.forEach((p, i) => stage.setPose(p.id, { h: restHand(i, n), g: [0, 2, 0], p: 'rest', v: 0 }));
+}
+const P = (id) => S.players.find((p) => p.id === id);
+/** Just enough of the referee to make each event look real. */
+function begin(id, at = S.now) {
+  const cfg = CONFIG.events[id], d = {}, e = { id, p: who, at, data: d, tier: EVENTS[id].tier, name: EVENTS[id].name, until: at + cfg.seconds * 1000 };
+  if (cfg.landSeconds) { d.openAt = at + cfg.landSeconds * 1000; e.until += cfg.landSeconds * 1000; }
+  if (id === 'cake') Object.assign(d, { x: 0.8, z: 0.7 });
+  if (id === 'ducks') Object.assign(d, { x: 1.35, z: 0.55, seed: 12345 });
+  if (id === 'gravity') { d.seed = 777; d.coins = S.players.flatMap((p) => Array.from({ length: p.coins }, () => ({ s: p.seat, by: null }))); for (const p of S.players) p.coins = 0; }
+  if (id === 'refund') d.hadLoss = true;
+  if (id === 'bill') d.to = [[order[0], 2], [order[1], 2]];
+  if (id === 'snitch') d.dare = 'Get Otto to press at four lamps or more.';
+  if (id === 'tax') d.hit = ['gus'];
+  if (id === 'robin') Object.assign(d, { hi: 'gus', lo: 'mina' });
+  if (id === 'umbrella') P(who).umbrella = true;
+  if (id === 'trapdoor') P(who).missing = 1;
+  if (id === 'tiny') P(who).tiny = 2;
+  if (id === 'lights') S.lap.lights = 5;
+  if (id === 'voices') S.lap.voices = 5;
+  if (id === 'twobuttons') { S.lap.twobuttons = 5; S.buttons = 2; }
+  if (id === 'water') S.water = 3;
+  if (id === 'twice') S.twice = true;
+  if (id === 'hotseat') S.hot = true;
+  if (id === 'chairs') for (const p of S.players) p.seat = (p.seat + 1) % n;
+  if (id === 'goose') { S.goose = { has: 0, max: 3, openAt: at + 4500, until: at + 24500, target: null }; e.until = at + 4500; }
+  S.events = [...S.events, e];
+  S.phaseAt = at;
+  stage.setState(S);
+  stage.fx([{ k: 'event', id, p: who }]);
+}
+const set = (o) => { S = { ...S, ...o }; stage.setState(S); };
+const real = stage.renderer.render.bind(stage.renderer), noop = () => {};
+/** Advance `sec` seconds without drawing, then draw once. */
+function run(sec, dt = 0.05) {
+  stage.renderer.render = noop;
+  for (let t = 0; t < sec; t += dt) { S.now += dt * 1000; S.events = S.events.map((e) => e); stage.frame(dt); }
+  stage.renderer.render = real; stage.frame(0.001);
+}
+const tick = () => { // drop finished events
+  const left = S.events.filter((e) => S.now < e.until);
+  if (left.length !== S.events.length) set({ events: left, phase: left.length ? 'event' : 'turn' });
+};
+Object.assign(window, { stage, P, set, run, reset, begin, tick, shot: (id, t) => { reset(); begin(id); run(t); } });
+Object.defineProperty(window, 'S', { get: () => S });
+reset();
+if (q.has('still')) run(0.2);
+else {
+  for (const id of Object.keys(EVENTS)) { const b = document.createElement('button'); b.textContent = id; b.onclick = () => { reset(); begin(id); }; document.querySelector('nav').append(b); }
+  for (const [k, f] of Object.entries({ bite: () => { S.goose.has++; stage.fx([{ k: 'bite', p: who, has: S.goose.has }]); }, death: () => { reset(); set({ phase: 'dying', phaseAt: S.now, danger: true }); }, over: () => set({ phase: 'over', phaseAt: S.now - 6000, result: { winners: [who] } }), fake: () => stage.fx([{ k: 'fake', p: who, button: 1 }]) })) { const b = document.createElement('button'); b.textContent = k; b.onclick = f; document.querySelector('nav').append(b); }
+  let t = performance.now();
+  (function loop(x) { const dt = Math.max(0, x - t) / 1000; t = x; S.now += dt * 1000; tick(); stage.frame(dt); requestAnimationFrame(loop); })(t);
+}
+window.ready = true;
+</script>

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Sound preview</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;background:#0a3432;color:#fff3d0;margin:24px;max-width:1000px}button{font:inherit;margin:3px;padding:6px 12px;border:0;border-radius:8px;background:#ffcd1c;color:#1c1710;cursor:pointer}h2{margin:20px 0 4px;font-size:18px}</style></head><body>
+<h1>Every sound in the game</h1>
+<h2>Music</h2><div id="music"></div><label>Lamps lit <input id="heat" type="range" min="0" max="5" value="0"></label>
+<h2>Puppets</h2><div id="voices"></div>
+<h2>Effects</h2><div id="sfx"></div>
+<script type="module">
+import { createAudio, SFX_NAMES, MUSIC_KINDS } from './audio.js';
+import { CHARACTERS } from '/shared/characters.js';
+const audio = createAudio();
+const add = (id, text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = async () => { await audio.unlock(); fn(); }; document.getElementById(id).append(b); };
+for (const k of MUSIC_KINDS) add('music', k, () => audio.music(k));
+add('music', 'stop', () => audio.music(null));
+document.getElementById('heat').oninput = (e) => audio.setHeat(+e.target.value);
+for (const c of CHARACTERS) add('voices', c.name, () => audio.babble(c.id, "It's fine. It is probably cake! Is it cake?"));
+for (const n of SFX_NAMES) add('sfx', n, () => audio.sfx(n));
+</script></body></html>

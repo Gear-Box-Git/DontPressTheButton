@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Night Shift preview</title>
+<!-- Runs Night Shift on its own. ?speed=20 fast-forwards, ?mock uses a bare scene, ?auto=0 stops the draw loop for tests. -->
+<style>
+@font-face{font-family:"Dela Gothic One";src:url(/fonts/dela/dela-gothic-one-latin-400-normal.woff2)}
+@font-face{font-family:Figtree;font-weight:400;src:url(/fonts/figtree/figtree-latin-400-normal.woff2)}
+@font-face{font-family:Figtree;font-weight:600;src:url(/fonts/figtree/figtree-latin-600-normal.woff2)}
+@font-face{font-family:Figtree;font-weight:800;src:url(/fonts/figtree/figtree-latin-800-normal.woff2)}
+html,body{margin:0;height:100%;background:#120a04;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%}</style>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<canvas id="c"></canvas><div id="root"></div>
+<script type="module">
+import * as THREE from 'three';
+import { startNight } from './night.js';
+import { CONFIG } from '/shared/config.js';
+const q = new URLSearchParams(location.search), canvas = document.getElementById('c');
+function mock() {
+  const renderer = new THREE.WebGLRenderer({ canvas }); renderer.setSize(innerWidth, innerHeight, false);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#4a2c0c');
+  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 50); camera.position.set(0, 3, 2.7); camera.lookAt(0, 1.6, -0.3); camera.updateMatrixWorld();
+  scene.add(new THREE.HemisphereLight('#ffe0a0', '#402010', 1.5)); const l = new THREE.DirectionalLight('#fff', 1.5); l.position.set(1, 4, 2); scene.add(l);
+  const add = (g, c, y) => { const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 })); m.position.y = y; scene.add(m); return m; };
+  add(new THREE.CylinderGeometry(2.05, 2.05, 0.1, 48), '#f6e6c4', 1.25); add(new THREE.BoxGeometry(1, 0.3, 1), '#f0c030', 1.45);
+  const dome = add(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 32), '#d81e18', 1.77);
+  const hand = add(new THREE.SphereGeometry(0.14), '#5fe0b4', 2), rc = new THREE.Raycaster(), v = new THREE.Vector3();
+  const cast = (x, y) => rc.setFromCamera(new THREE.Vector2(x, y), camera);
+  return { THREE, scene, camera, frame() { renderer.render(scene, camera); }, setPlayers() {}, setView() {}, fx() { dome.position.y -= 0.12; }, setState() {},
+    point(x, y) { cast(x, y); rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -2.1), v); hand.position.copy(v); return { h: [v.x, v.y, v.z], g: [0, 1.9, 0] }; },
+    pick(x, y) { cast(x, y); return rc.intersectObject(dome).length ? { type: 'button', i: 0 } : null; } };
+}
+let stage;
+if (!q.has('mock')) { const m = await import('../stage/stage.js').catch(() => null); if (m) { stage = await m.createStage(canvas, { quality: q.get('quality') ?? 'low' }); stage.resize(innerWidth, innerHeight, 1); } }
+stage ??= mock();
+window.log = [];
+const audio = { sfx: (n) => log.push(n), music: (n) => log.push(`music:${n}`), babble() {} };
+const config = structuredClone(CONFIG); if (q.has('minutes')) config.night.minutes = +q.get('minutes');
+window.stage = stage;
+window.night = startNight({ stage, audio, config, root: document.getElementById('root'), testSpeed: +(q.get('speed') ?? 1), onExit: () => { window.exited = true; } });
+let last = performance.now();
+(function loop(t) { const dt = Math.min(0.1, (t - last) / 1000 || 0); last = t; if (q.get('auto') !== '0') { night.frame(dt); stage.frame(dt); requestAnimationFrame(loop); } })(last);
+window.ready = true;
+</script></html>

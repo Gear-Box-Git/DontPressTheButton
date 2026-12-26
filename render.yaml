@@ -1,0 +1,8 @@
+# One-click hosting on render.com: New > Blueprint, then pick this repository.
+services:
+  - type: web
+    name: dont-press-the-button
+    runtime: node
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz

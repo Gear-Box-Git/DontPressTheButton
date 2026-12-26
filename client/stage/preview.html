@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><title>Stage preview</title>
+<style>@font-face{font-family:Figtree;font-weight:600;src:url(/fonts/figtree/figtree-latin-600-normal.woff2)}html,body{margin:0;height:100%;background:#222}canvas{width:100vw;height:100vh;display:block}</style>
+<canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+// /stage/preview.html?view=room|seat|menu|night&scene=table|hover|final|dark|two|lobby&n=6&q=medium&still
+import { createStage } from './stage.js';
+import { CHARACTERS } from '/shared/characters.js';
+import { seatPos, restHand } from '/shared/layout.js';
+const q = new URLSearchParams(location.search), n = +(q.get('n') || 5), view = q.get('view') || 'room', sc = q.get('scene') || 'table';
+await document.fonts.load('600 20px Figtree');
+const stage = await createStage(document.getElementById('c'), { quality: q.get('q') || 'medium' });
+const order = (q.get('order') || (view === 'seat' ? 'fern,edna,pip,mina,gus,otto' : 'edna,otto,pip,mina,gus,fern')).split(',').slice(0, n);
+const players = order.map((c, i) => ({ id: c, char: c, name: CHARACTERS.find((x) => x.id === c).name, seat: i }));
+const fit = () => stage.resize(innerWidth, innerHeight, devicePixelRatio);
+fit(); addEventListener('resize', fit);
+stage.setPlayers(players, n);
+stage.setView({ kind: view, pid: order[0] });
+const active = sc === 'hover' ? order[0] : q.get('active') || 'mina';
+const S = { now: 0, phase: 'turn', phaseEnds: 9e9, turn: active, heat: sc === 'final' ? 5 : sc === 'hover' ? 4 : 3, pot: 4, lamps: 5, presses: sc === 'final' ? 20 : 7, mustPress: sc === 'final', buttons: sc === 'two' ? 2 : 1, lap: { lights: sc === 'dark' ? 3 : 0, voices: 0, twobuttons: 0 }, water: 0, danger: sc === 'final', events: [], offers: [], goose: null, players: players.map((p, i) => ({ ...p, coins: [5, 7, 9, 4, 14, 8][i], missing: 0, tiny: 0 })), result: null };
+if (sc !== 'lobby') {
+  stage.setState(S); setTimeout(() => 0);
+  players.forEach((p, i) => {
+    const me = p.id === active, pose = me ? 'hover' : sc === 'final' || sc === 'hover' ? ['cover', 'cover', 'up', 'rest', 'up', 'rest'][i] : i === 2 ? 'cover' : 'rest';
+    const [x, z] = seatPos(i, n);
+    stage.setPose(p.id, { h: me ? [x * .1, 2.12, z * .1] : restHand(i, n), g: [0, 2, 0], p: pose, v: 0 });
+  });
+}
+stage.point(+(q.get('px') || 0.02), +(q.get('py') || 0));
+window.stage = stage; window.S = S;
+window.step = (k = 1, dt = 1 / 30) => { for (let i = 0; i < k; i++) stage.frame(dt); };
+if (q.has('still')) { step(+(q.get('steps') || 6), 0.1); window.ready = true; }
+else { let t = performance.now(); (function loop(x) { stage.frame(Math.max(0, x - t) / 1000); t = x; requestAnimationFrame(loop); })(t); }
+addEventListener('pointermove', (e) => stage.point((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2));
+</script>

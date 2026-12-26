@@ -1,0 +1,26 @@
+{
+  "name": "dont-press-the-button",
+  "version": "1.0.0",
+  "description": "A party game for 3 to 6 felt puppets and one red button.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js",
+    "simulate": "node scripts/simulate.js",
+    "build:single": "node scripts/build-single.js"
+  },
+  "dependencies": {
+    "@fontsource/dela-gothic-one": "^6.0.0",
+    "@fontsource/figtree": "^6.0.0",
+    "qrcode-generator": "^2.0.4",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
