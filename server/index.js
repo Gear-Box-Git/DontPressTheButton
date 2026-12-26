@@ -36,7 +36,7 @@ function iceServers() {
 
 const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels, so no accidental words
 
-export function createServer({ port = 3000, host, config = {}, tickMs = 50, quiet = false, now = () => performance.now(), maxRooms = 500 } = {}) {
+export function createServer({ port = 3000, host, config = {}, tickMs = 50, quiet = false, now = () => performance.now(), maxRooms = 500, readFile = (rel) => fs.readFile(path.join(ROOT, rel)) } = {}) {
   const rooms = new Map();
   const server = http.createServer(async (req, res) => {
     try {
@@ -52,7 +52,7 @@ export function createServer({ port = 3000, host, config = {}, tickMs = 50, quie
       const base = path.join(ROOT, dir);
       const file = path.join(base, p.slice(prefix.length));
       if (!file.startsWith(base + path.sep)) throw new Error('outside');
-      const body = await fs.readFile(file);
+      const body = await readFile(path.relative(ROOT, file).replaceAll('\\', '/'));
       res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': prefix.startsWith('/vendor') || prefix.startsWith('/fonts') ? 'public, max-age=86400' : 'no-cache', 'x-content-type-options': 'nosniff' });
       res.end(body);
     } catch {
