@@ -228,12 +228,6 @@ function syncVoice() {
   voice.setPeers(others.map((s) => ({ pid: s.id })), me);
   routeVoices();
 }
-/** During Voice Swap you come out of the next puppet along, sounding like them. */
-function mouthOf(pid) {
-  const p = state?.players.find((x) => x.id === pid);
-  if (!p || !state.lap.voices) return p ?? who(pid);
-  return state.players.find((x) => x.seat === (p.seat + 1) % state.players.length) ?? p;
-}
 function panOf(pid) {
   const h = pid && stage.headOnScreen(pid);
   return h?.visible ? Math.max(-0.8, Math.min(0.8, (h.x / innerWidth) * 1.8 - 0.9)) : 0;
@@ -241,12 +235,7 @@ function panOf(pid) {
 function routeVoices() {
   if (!voice) return;
   const map = {};
-  for (const s of room.seats) {
-    const m = mouthOf(s.id);
-    const swapped = m && m.id !== s.id;
-    // Exaggerate a little: subtle is not funny.
-    map[s.id] = { pan: panOf(m?.id), rate: swapped ? Math.max(0.6, Math.min(1.75, CHAR[m.char].voice ** 1.15)) : 1 };
-  }
+  for (const s of room.seats) map[s.id] = { pan: panOf(s.id) };
   voice.setRouting(map);
 }
 function drawMic() {
@@ -270,7 +259,7 @@ function gotState(s) {
   if (view !== 'play') startPlay();
   if (!old || old.players.length !== s.players.length || s.players.some((p) => !old.players.some((q) => q.id === p.id))) seatPlay();
   stage.setState(s);
-  if (!old || old.lap.voices !== s.lap.voices || s.players.some((p, i) => p.seat !== old.players[i]?.seat)) routeVoices();
+  if (!old || s.players.some((p, i) => p.seat !== old.players[i]?.seat)) routeVoices();
   if (old && old.turn !== s.turn) { hoverTime = 0; }
   if (s.phase === 'over') { if (resultsStep < 0) beginResults(); } else if (resultsStep >= 0) { resultsStep = -1; clearTimeout(resultsTimer); screen.innerHTML = ''; inset(); document.body.classList.toggle('playing', role === 'player'); }
   audio?.music(s.phase === 'over' ? 'winner' : s.phase === 'dying' ? null : s.danger ? 'danger' : 'table');
@@ -296,11 +285,10 @@ function seatPlay() {
 function gotFx(list) {
   stage.fx(list);
   for (const f of list) {
-    const p = who(f.p), mouth = f.k === 'say' ? mouthOf(f.p) : p;
+    const p = who(f.p);
     if (f.k === 'say') {
-      bubbles.set(mouth?.id ?? f.p, { text: f.text, until: performance.now() + 1700 + f.text.length * 45 });
-      const swapped = mouth && p && mouth.id !== p.id;
-      audio?.babble(p?.char ?? 'fern', f.text, { pan: panOf(mouth?.id), as: swapped ? mouth.char : undefined });
+      bubbles.set(f.p, { text: f.text, until: performance.now() + 1700 + f.text.length * 45 });
+      audio?.babble(p?.char ?? 'fern', f.text, { pan: panOf(f.p) });
       continue;
     }
     audio?.fx(f, { pan: panOf(f.p), char: p?.char, mine: f.p === me });
@@ -361,7 +349,6 @@ function drawHud() {
     if (s.water) chips.push(`No passing: ${plural(s.water, 'press').replace('presss', 'presses')} to go`);
     if (s.twice) chips.push('Next press sets off two events');
     if (s.lap.lights) chips.push('Lights out');
-    if (s.lap.voices) chips.push('Voices swapped');
     if (s.lap.twobuttons) chips.push('One button is fake');
     if (s.goose && s.phase !== 'event') chips.push(`Goose about: do not speak (${s.goose.has} of ${s.goose.max})`);
     if (my?.umbrella) chips.push('You have an umbrella');

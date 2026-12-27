@@ -86,7 +86,7 @@ test('Gravity off ends early once every coin is caught, and copes with no coins 
   assert.ok(m.phaseEnds - m.now < 2000);
 });
 
-for (const [id, key] of [['lights', 'lights'], ['voices', 'voices'], ['twobuttons', 'twobuttons']]) test(`${EVENTS[id].name}: lasts exactly one lap`, () => {
+for (const [id, key] of [['lights', 'lights'], ['twobuttons', 'twobuttons']]) test(`${EVENTS[id].name}: lasts exactly one lap`, () => {
   for (let n = 3; n <= 6; n++) {
     const m = game({ n }); force(m, id);
     until(m, 'turn');

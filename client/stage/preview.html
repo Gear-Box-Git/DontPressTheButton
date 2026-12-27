@@ -17,7 +17,7 @@ fit(); addEventListener('resize', fit);
 stage.setPlayers(players, n);
 stage.setView({ kind: view, pid: order[0] });
 const active = sc === 'hover' ? order[0] : q.get('active') || 'mina';
-const S = { now: 0, phase: 'turn', phaseEnds: 9e9, turn: active, heat: sc === 'final' ? 5 : sc === 'hover' ? 4 : 3, pot: 4, lamps: 5, presses: sc === 'final' ? 20 : 7, mustPress: sc === 'final', buttons: sc === 'two' ? 2 : 1, lap: { lights: sc === 'dark' ? 3 : 0, voices: 0, twobuttons: 0 }, water: 0, danger: sc === 'final', events: [], offers: [], goose: null, players: players.map((p, i) => ({ ...p, coins: [5, 7, 9, 4, 14, 8][i], missing: 0, tiny: 0 })), result: null };
+const S = { now: 0, phase: 'turn', phaseEnds: 9e9, turn: active, heat: sc === 'final' ? 5 : sc === 'hover' ? 4 : 3, pot: 4, lamps: 5, presses: sc === 'final' ? 20 : 7, mustPress: sc === 'final', buttons: sc === 'two' ? 2 : 1, lap: { lights: sc === 'dark' ? 3 : 0, twobuttons: 0 }, water: 0, danger: sc === 'final', events: [], offers: [], goose: null, players: players.map((p, i) => ({ ...p, coins: [5, 7, 9, 4, 14, 8][i], missing: 0, tiny: 0 })), result: null };
 if (sc !== 'lobby') {
   stage.setState(S); setTimeout(() => 0);
   players.forEach((p, i) => {

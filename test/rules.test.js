@@ -5,12 +5,12 @@ import { EVENTS, EVENT_IDS } from '../shared/events.js';
 import { Match } from '../shared/match.js';
 import { act, coinsOf, force, game, kinds, next, seeded, until } from './helpers.js';
 
-test('defaults match the concept', () => {
+test('defaults match the concept, minus Voice swap', () => {
   assert.equal(CONFIG.turn.seconds, 10);
   assert.deepEqual(CONFIG.odds, [[50, 35, 15, 0], [40, 35, 20, 5], [30, 35, 25, 10], [20, 35, 30, 15], [15, 25, 35, 25], [10, 20, 35, 35]]);
   assert.deepEqual([CONFIG.death.from, CONFIG.death.to, CONFIG.coins.potStart, CONFIG.coins.dare], [18, 24, 1, 5]);
-  assert.equal(EVENT_IDS.length, 20);
-  for (let t = 0; t < 4; t++) assert.equal(EVENT_IDS.filter((id) => EVENTS[id].tier === t).length, 5);
+  assert.equal(EVENT_IDS.length, 19);
+  assert.deepEqual([0, 1, 2, 3].map((t) => EVENT_IDS.filter((id) => EVENTS[id].tier === t).length), [5, 4, 5, 5]);
 });
 
 test('passing adds a coin and a lamp, pressing takes the pot and resets both', () => {

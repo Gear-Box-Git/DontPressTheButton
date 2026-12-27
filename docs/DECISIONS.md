@@ -13,7 +13,7 @@
 - Coins nobody catches in Gravity off are gone.
 - Two buttons: they secretly swap every turn for a lap. The fake one costs you a coin (into the pot) and your turn.
 - The goose stays for 20 seconds while play carries on. Typing and quick phrases count as speaking.
-- In Voice swap you come out of your neighbour's mouth, at their pitch, from their stool.
+- Voice swap was in the concept, and was taken out at Stephen's request. The deck has 19 events.
 - Lights out hides the lamps, the pot and everyone's coins too.
 - A tiny player with nobody to lift them can only pass. If passing is not allowed, the button gets them anyway.
 - Hot seat refills the pot to match its five lamps, so at least it pays.

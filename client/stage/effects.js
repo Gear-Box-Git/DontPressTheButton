@@ -437,23 +437,6 @@ export function createEffects(ctx) {
       } };
     },
 
-    voices(e, g) {
-      const list = state.players.map((p) => {
-        const s = sprite(mouthTexture(colorOf(p.id)), 0.85);
-        g.add(s);
-        return { s, from: p.seat };
-      });
-      return { update(t, dt, out) {
-        for (const { s, from } of list) {
-          const k = smooth(prog(t, 0.8, 2.6)), a = seatAngle(from + k, seats());
-          s.position.set(cos(a) * 1.85, 2.75 + sin(k * PI) * 0.45, sin(a) * 1.85);
-          s.scale.setScalar(max(0.001, 0.85 * outBack(prog(t, 0, 0.4)) * (1 - prog(t, 3, 3.6)) * (1 - out)));
-          s.material.rotation = sin(t * 9 + from) * 0.15;
-        }
-        if (t < 2.8) for (const p of state.players) face(p.id, 'shock');
-      } };
-    },
-
     twobuttons(e, g) {
       let puffed = false;
       return { update(t) { if (!puffed) { puffed = true; if (t < 1) { for (const x of buttonXs(2)) burst(v1.set(x, TABLE.y + 0.3, 0), 20, { color: ['#fff3d0', '#ffe08a'], size: 0.2, speed: 2.2 }); shake(0.2); } } } };
@@ -624,12 +607,6 @@ export function createEffects(ctx) {
   const CHAR_COLORS = { fern: '#5fe0b4', otto: '#2f8be0', gus: '#7a3fd0', mina: '#ff6aa8', pip: '#ff8245', edna: '#f4e8cc' };
   const textures = new Map();
   function tex(key, make) { if (!textures.has(key)) { const t = make(); t.userData = { shared: true }; textures.set(key, t); } return textures.get(key); }
-  const mouthTexture = (color) => tex(`mouth${color}`, () => signTexture(200, 200, (q) => {
-    q.fillStyle = color; q.strokeStyle = '#1c1710'; q.lineWidth = 9;
-    q.beginPath(); q.ellipse(100, 86, 88, 72, 0, 0, TAU); q.moveTo(70, 145); q.lineTo(52, 190); q.lineTo(108, 156); q.fill(); q.beginPath(); q.ellipse(100, 86, 88, 72, 0, 0, TAU); q.stroke();
-    q.fillStyle = '#4a1a14'; q.beginPath(); q.ellipse(100, 88, 50, 34, 0, 0, TAU); q.fill();
-    q.fillStyle = '#ff7f8c'; q.beginPath(); q.ellipse(100, 108, 28, 13, 0, 0, TAU); q.fill();
-  }));
   const timesTwo = () => tex('x2', () => signTexture(256, 256, (q) => { q.fillStyle = '#ffcd1c'; q.strokeStyle = '#1c1710'; q.lineWidth = 20; q.font = `130px ${FAT}`; q.textAlign = 'center'; q.strokeText('×2', 128, 170); q.fillText('×2', 128, 170); }));
   let wm = null;
   const waterMat = () => (wm ??= Object.assign(new THREE.MeshPhysicalMaterial({ color: '#2fb5a8', roughness: 0.08, transparent: true, opacity: 0.68, side: THREE.DoubleSide, clearcoat: 1 }), { userData: { shared: true } }));
@@ -734,12 +711,12 @@ export function createEffects(ctx) {
     }, drop });
   }
 
-  // ---- people under the floor, shrunken people, umbrellas, borrowed voices
+  // ---- people under the floor, shrunken people, umbrellas
   {
-    const who = new Map(); // pid -> { fall, small, lift, brolly, voice, block }
+    const who = new Map(); // pid -> { fall, small, lift, brolly, block }
     let cellar = null;
     const get = (id) => { if (!who.has(id)) who.set(id, { fall: 0, small: 0, lift: 0, block: -9, vy: 0 }); return who.get(id); };
-    const clear = (w) => { for (const k of ['brolly', 'voice', 'arms', 'note']) { if (w[k]) disposeTree(w[k]); w[k] = null; } };
+    const clear = (w) => { for (const k of ['brolly', 'arms', 'note']) { if (w[k]) disposeTree(w[k]); w[k] = null; } };
     function makeCellar() {
       const dim = (c) => new THREE.MeshBasicMaterial({ color: c });
       const g = new THREE.Group(), walls = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.9, 4.2), new THREE.MeshBasicMaterial({ color: '#8f9480', side: THREE.BackSide, map: signTexture(512, 512, (q) => {
@@ -834,14 +811,6 @@ export function createEffects(ctx) {
           if (mine(p.id)) { wear(p.id, 0, v1); w.brolly.position.set(v1.x, v1.y + 0.12 + k * 0.5, v1.z); w.brolly.rotation.set(0.3, 0, 1.25 * (1 - k)); w.brolly.scale.multiplyScalar(0.6); }
           w.brolly.visible = w.fall < 0.3;
         }
-        // --- voice swap: a mouth in the neighbour's colour hangs over each head
-        const vs = (state.lap?.voices ?? 0) > 0 && !(state.events?.some((e) => e.id === 'voices'));
-        if (vs && !w.voice) {
-          const o = state.players.find((q) => q.seat === (p.seat + seats() - 1) % seats());
-          w.voice = sprite(mouthTexture(colorOf(o?.id)), 0.34); root.add(w.voice);
-        }
-        if (!vs && w.voice) { disposeTree(w.voice); w.voice = null; }
-        if (w.voice) { head(p.id, v1); const a = angle(p.seat); w.voice.position.set(v1.x - sin(a) * 0.62, v1.y + 0.42 + sin(time * 2 + p.seat) * 0.05, v1.z + cos(a) * 0.62); w.voice.visible = w.fall < 0.3 && p.id !== ctx.localPid?.(); }
       }
       // --- the basement, only built for the person in it
       if (localDown !== false && !cellar) { cellar = makeCellar(); const [x, z] = at(localDown); cellar.position.set(x, CELLAR, z); faceIn(cellar); root.add(cellar); }

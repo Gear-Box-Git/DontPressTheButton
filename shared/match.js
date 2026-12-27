@@ -28,7 +28,7 @@ export class Match {
     const { from, to } = config.death;
     this.deathPress = from + Math.floor(rng() * (to - from + 1));
     this.killer = null;
-    this.lap = { lights: 0, voices: 0, twobuttons: 0 };
+    this.lap = { lights: 0, twobuttons: 0 };
     this.water = 0;
     this.goose = null;
     this.twice = false;

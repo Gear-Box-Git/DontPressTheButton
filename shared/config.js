@@ -49,7 +49,6 @@ export const CONFIG = {
     chairs: { seconds: 5 },
     gravity: { seconds: 15, landSeconds: 1.2, maxCatchesPerSecond: 6 },
     lights: { laps: 1, seconds: 3.5 },
-    voices: { laps: 1, seconds: 4 },
     twobuttons: { laps: 1, seconds: 4, fakeCost: 1 },
 
     bill: { coinsEach: 2, seconds: 5 },

@@ -4,7 +4,7 @@
 //   audio.unlock()                      call from a click or key press
 //   audio.music('table'); audio.setHeat(3);
 //   audio.sfx('coin', { pan: -0.4 });
-//   audio.fx(item, { pan, char, as });  one happening from the match, see `emit(` in shared/match.js
+//   audio.fx(item, { pan, char });  one happening from the match, see `emit(` in shared/match.js
 //   audio.clock(state);                 every frame, for the ticking and the heartbeat
 //   audio.babble('pip', 'Do not!');     gibberish, returns { seconds } so the mouth can keep up
 //
@@ -205,7 +205,6 @@ const SFX = {
   'event:chairs': (i, o, t) => { [67, 71, 74, 71, 76, 74, 71, 67].forEach((m, n) => { i.vibes(o, t + n * 0.13, m, 0.25, 0.12); if (n % 2 === 0) i.bass(o, t + n * 0.13, m - 31, 0.12, 0.25); }); i.noise(o, t + 1.1, { d: 0.3, g: 0.22, f: 3500, f2: 400, q: 4 }); },
   'event:gravity': (i, o, t) => { i.tone(o, t, { f: 110, f2: 880, d: 2.2, a: 0.1, g: 0.13, vib: 0.05, vibRate: 5 }); i.tone(o, t, { f: 165, f2: 1318, d: 2.2, a: 0.1, g: 0.08, vib: 0.05, vibRate: 5.7 }); },
   'event:lights': (i, o, t) => { i.noise(o, t, { d: 0.05, g: 0.45, f: 1100, q: 1 }); i.tone(o, t + 0.05, { f: 380, f2: 28, d: 1.2, g: 0.2, type: 'sawtooth', lp: 900 }); [83, 82].forEach((m, n) => i.vibes(o, t + 1.3 + n * 0.3, m, 0.9, 0.08)); },
-  'event:voices': (i, o, t) => { for (let n = 0; n < 8; n++) i.tone(o, t + n * 0.11, { f: n % 2 ? 180 + n * 8 : 640 - n * 18, f2: n % 2 ? 640 : 180, d: 0.09, g: 0.14, type: 'triangle' }); },
   'event:twobuttons': (i, o, t) => { SFX.pop(i, o, t); SFX.pop(i, o, t + 0.18); i.tone(o, t + 0.4, { f: 300, f2: 450, d: 0.3, g: 0.1, type: 'triangle' }); i.tone(o, t + 0.75, { f: 450, f2: 300, d: 0.3, g: 0.1, type: 'triangle' }); },
   'event:bill': (i, o, t) => { i.vibes(o, t, 84, 0.5, 0.15); i.vibes(o, t + 0.15, 84, 0.5, 0.15); i.noise(o, t + 0.4, { d: 0.7, g: 0.1, f: 4000, f2: 1700, q: 2 }); trombone(i, o, t + 1, [55, 50], 0.12); },
   'event:trapdoor': (i, o, t) => { SFX.creak(i, o, t); i.noise(o, t + 0.65, { d: 0.09, g: 0.5, f: 420, q: 1 }); i.tone(o, t + 0.75, { f: 1300, f2: 90, d: 1.4, g: 0.17 }); i.kick(o, t + 2.3, 0.6); i.noise(o, t + 2.3, { d: 0.3, g: 0.2, type: 'lowpass', f: 700, f2: 100 }); },
@@ -319,7 +318,7 @@ export function soundsFor(x, info = {}) {
     case 'move': return x.why === 'gift' ? ['slide'] : [];
     case 'caught': return ['coin'];
     case 'grabbed': return [x.what === 'cake' ? 'cakeGrab' : 'duckGrab'];
-    case 'lapEnd': return [{ lights: 'lightsOn', voices: 'pop', twobuttons: 'pop' }[x.what] ?? 'pop'];
+    case 'lapEnd': return [{ lights: 'lightsOn', twobuttons: 'pop' }[x.what] ?? 'pop'];
     case 'waterEnd': return ['drain'];
     case 'voted': return ['vote'];
     case 'react': return [x.e];
@@ -426,11 +425,11 @@ export function createAudio({ context } = {}) {
       recent.set(name, t);
       s(inst, panned(pan, sfxBus, 6), t + at + 0.005);
     },
-    babble(charId, text, { pan = 0, as } = {}) {
+    babble(charId, text, { pan = 0 } = {}) {
       if (!context && ctx.state !== 'running') return { seconds: Math.min(2.2, String(text).length * 0.05) };
-      return { seconds: babbleAt(ctx, inst, panned(pan, voiceBus, 6), ctx.currentTime + 0.02, as ?? charId, String(text)) };
+      return { seconds: babbleAt(ctx, inst, panned(pan, voiceBus, 6), ctx.currentTime + 0.02, charId, String(text)) };
     },
-    /** info: { pan, char, as, mine }. char is needed for `say`. Returns { seconds } when a puppet talks. */
+    /** info: { pan, char, mine }. char is needed for `say`. Returns { seconds } when a puppet talks. */
     fx(x, info = {}) {
       if (x.k === 'say') return x.bot && info.char ? api.babble(info.char, x.text, info) : null;
       soundsFor(x, info).forEach((s, n) => api.sfx(s, { pan: info.pan, at: n * 0.12 }));
