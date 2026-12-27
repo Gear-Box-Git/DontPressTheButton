@@ -43,9 +43,6 @@ export const EVENTS = {
   lights: { tier: 1, name: 'Lights out', text: () => 'One lap in the dark. You only see eyes.', run(m, p, e) {
     m.lap.lights = Math.round(e.cfg.laps * m.players.length);
   } },
-  voices: { tier: 1, name: 'Voice swap', text: () => 'Everyone sounds like their neighbour for a lap.', run(m, p, e) {
-    m.lap.voices = Math.round(e.cfg.laps * m.players.length);
-  } },
   twobuttons: { tier: 1, name: 'Two buttons', text: () => 'A second button appears. One of them is fake.', run(m, p, e) {
     m.lap.twobuttons = Math.round(e.cfg.laps * m.players.length);
   } },

@@ -19,7 +19,7 @@ const fit = () => stage.resize(innerWidth, innerHeight, 1);
 fit(); addEventListener('resize', fit);
 let S;
 function reset() {
-  S = { now: 1e5, phase: 'event', phaseAt: 1e5, phaseEnds: 1e9, turn: who, heat: 1, pot: 2, lamps: 5, presses: 8, mustPress: false, buttons: 1, lap: { lights: 0, voices: 0, twobuttons: 0 }, water: 0, twice: false, danger: false, hot: false, lifted: null, events: [], offers: [], goose: null, result: null,
+  S = { now: 1e5, phase: 'event', phaseAt: 1e5, phaseEnds: 1e9, turn: who, heat: 1, pot: 2, lamps: 5, presses: 8, mustPress: false, buttons: 1, lap: { lights: 0, twobuttons: 0 }, water: 0, twice: false, danger: false, hot: false, lifted: null, events: [], offers: [], goose: null, result: null,
     players: order.map((c, i) => ({ id: c, char: c, name: CHARACTERS.find((x) => x.id === c).name, seat: i, coins: [5, 7, 9, 4, 14, 8][i], missing: 0, tiny: 0, umbrella: false })) };
   stage.setState(null);
   stage.setPlayers(S.players, n);
@@ -43,7 +43,6 @@ function begin(id, at = S.now) {
   if (id === 'trapdoor') P(who).missing = 1;
   if (id === 'tiny') P(who).tiny = 2;
   if (id === 'lights') S.lap.lights = 5;
-  if (id === 'voices') S.lap.voices = 5;
   if (id === 'twobuttons') { S.lap.twobuttons = 5; S.buttons = 2; }
   if (id === 'water') S.water = 3;
   if (id === 'twice') S.twice = true;

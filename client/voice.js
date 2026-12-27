@@ -3,45 +3,6 @@
 //
 // Roles are fixed so two people never offer at once: of any pair, the lower id calls and the
 // other answers. Whoever turns voice on later says hello, which makes the caller call (again).
-const WORKLET = `
-class Pitch extends AudioWorkletProcessor {
-  static get parameterDescriptors() { return [{ name: 'rate', defaultValue: 1, minValue: 0.4, maxValue: 2.5, automationRate: 'k-rate' }]; }
-  constructor() { super(); this.n = 8192; this.b = new Float32Array(this.n); this.w = 0; this.p = 0; this.win = 2048; this.mix = 0; }
-  read(d) {
-    const x = this.w - d + this.n * 2, i = Math.floor(x), f = x - i, m = this.n - 1;
-    return this.b[i & m] * (1 - f) + this.b[(i + 1) & m] * f;
-  }
-  process(ins, outs, par) {
-    const x = ins[0][0], y = outs[0][0], r = par.rate[0];
-    const want = Math.abs(r - 1) > 0.01 ? 1 : 0;
-    for (let k = 0; k < y.length; k++) {
-      const v = x ? x[k] : 0;
-      this.b[this.w & (this.n - 1)] = v;
-      // Two readers slide through a short window and cross-fade so the joins are hidden.
-      this.p = (this.p + (1 - r) / this.win + 1) % 1;
-      const q = (this.p + 0.5) % 1, a = Math.sin(Math.PI * this.p) ** 2;
-      const wet = this.read(2 + this.p * this.win) * a + this.read(2 + q * this.win) * (1 - a);
-      this.mix += (want - this.mix) * 0.002;
-      y[k] = v * (1 - this.mix) + wet * this.mix;
-      this.w++;
-    }
-    for (let c = 1; c < outs[0].length; c++) outs[0][c].set(y);
-    return true;
-  }
-}
-registerProcessor('puppet-pitch', Pitch);`;
-
-const worklets = new WeakMap(); // context -> Promise<boolean>
-function loadWorklet(ctx) {
-  if (!worklets.has(ctx)) {
-    worklets.set(ctx, (async () => {
-      if (!ctx.audioWorklet) return false;
-      const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
-      try { await ctx.audioWorklet.addModule(url); return true; } catch { return false; } finally { URL.revokeObjectURL(url); }
-    })());
-  }
-  return worklets.get(ctx);
-}
 
 function meter(ctx) {
   const node = ctx.createAnalyser();
@@ -78,7 +39,7 @@ export function createVoice({ audioContext: ctx, send, iceServers = [], onLevel 
   const peers = new Map(); // pid -> { pid, pc, n, ice, tx, chain, muted, retry, timer }
   let me = null, wanted = [], on = false, run = 0, muted = false, speaking = false;
   let mic = null, micMeter = null, micSource = null, timer = null;
-  let pitchOk = false, routing = () => ({ pan: 0, rate: 1 });
+  let routing = () => ({ pan: 0 });
   const mutes = new Set();
 
   const caller = (pid) => String(me) < String(pid);
@@ -92,30 +53,25 @@ export function createVoice({ audioContext: ctx, send, iceServers = [], onLevel 
     el.play().catch(() => {});
     const src = ctx.createMediaStreamSource(stream), m = meter(ctx), gain = ctx.createGain();
     const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
-    let shift;
-    if (pitchOk) shift = new AudioWorkletNode(ctx, 'puppet-pitch', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit' });
-    else { shift = ctx.createBiquadFilter(); shift.type = 'peaking'; shift.Q.value = 0.8; } // no worklets: at least tint the voice
     src.connect(m.node);
-    src.connect(shift).connect(gain).connect(pan).connect(out);
-    p.chain = { el, src, meter: m, gain, pan, shift };
+    src.connect(gain).connect(pan).connect(out);
+    p.chain = { el, src, meter: m, gain, pan };
     route(p);
   }
   function dropChain(p) {
     if (!p.chain) return;
-    const { el, src, shift, gain, pan } = p.chain;
+    const { el, src, gain, pan } = p.chain;
     el.srcObject = null;
-    for (const n of [src, shift, gain, pan]) n.disconnect();
+    for (const n of [src, gain, pan]) n.disconnect();
     p.chain = null;
     onLevel(p.pid, 0);
   }
   function route(p) {
     if (!p.chain) return;
     const r = (typeof routing === 'function' ? routing(p.pid) : routing?.[p.pid]) ?? {};
-    const rate = Math.max(0.5, Math.min(2, r.rate || 1)), t = ctx.currentTime, { chain } = p;
+    const t = ctx.currentTime, { chain } = p;
     chain.gain.gain.setTargetAtTime(mutes.has(p.pid) ? 0 : 1, t, 0.03);
     chain.pan.pan?.setTargetAtTime(Math.max(-1, Math.min(1, r.pan || 0)), t, 0.08);
-    if (chain.shift.parameters) chain.shift.parameters.get('rate').setTargetAtTime(rate, t, 0.03);
-    else { chain.shift.frequency.value = rate > 1 ? 2600 : 260; chain.shift.gain.value = Math.min(14, Math.abs(Math.log2(rate)) * 18); }
   }
 
   function hangUp(p) {
@@ -233,9 +189,9 @@ export function createVoice({ audioContext: ctx, send, iceServers = [], onLevel 
       on = true;
       const id = ++run;
       ctx.resume?.().catch(() => {});
-      const [ok, stream] = await Promise.all([loadWorklet(ctx), openMic()]);
+      const stream = await openMic();
       if (id !== run) { stream?.getTracks().forEach((t) => t.stop()); return false; }
-      pitchOk = ok; mic = stream;
+      mic = stream;
       if (mic) {
         track().enabled = !muted;
         micSource = ctx.createMediaStreamSource(mic);
@@ -270,10 +226,10 @@ export function createVoice({ audioContext: ctx, send, iceServers = [], onLevel 
     setMuted(v) { muted = !!v; if (track()) track().enabled = !muted; },
     mutePeer(pid, v) { if (v) mutes.add(pid); else mutes.delete(pid); const p = peers.get(pid); if (p) route(p); },
     setVolume(v) { out.gain.setTargetAtTime(Math.max(0, Math.min(1.5, v)), ctx.currentTime, 0.03); },
-    /** pid -> { pan: -1..1, rate: 0.5..2 }. Call again whenever seats or the voice swap change. */
+    /** pid -> { pan: -1..1 }. Call again whenever seats change. */
     setRouting(r) { routing = r ?? (() => ({})); for (const p of peers.values()) route(p); },
     state() {
-      return { on, mic: !!mic, muted, speaking, pitch: pitchOk, peers: [...peers.values()].map((p) => ({ pid: p.pid, state: p.pc?.connectionState ?? 'waiting', audio: !!p.chain, muted: mutes.has(p.pid), db: p.chain ? Math.round(p.chain.meter.db()) : null })) };
+      return { on, mic: !!mic, muted, speaking, peers: [...peers.values()].map((p) => ({ pid: p.pid, state: p.pc?.connectionState ?? 'waiting', audio: !!p.chain, muted: mutes.has(p.pid), db: p.chain ? Math.round(p.chain.meter.db()) : null })) };
     },
   };
   return api;

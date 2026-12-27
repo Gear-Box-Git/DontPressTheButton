@@ -44,7 +44,6 @@ export async function createStage(canvas, { quality = 'medium' } = {}) {
   try { effects = (await import('./effects.js')).createEffects(ctx); } catch (e) { console.warn('effects are off:', e); }
 
   const local = () => puppets.get(ctx.localPid());
-  const bySeat = (s) => [...puppets.values()].find((p) => p.seat === s);
   const seatOf = (pid) => puppets.get(pid)?.seat ?? 0;
 
   /**
@@ -213,7 +212,7 @@ export async function createStage(canvas, { quality = 'medium' } = {}) {
         case 'coins': coinsFx(f); break;
         case 'move': room.throwCoins(f.n, seatOf(f.from), seatOf(f.to), seatCount); if (f.why === 'gift') puppets.get(f.to)?.react('happy', 1.8); break;
         case 'pass': p?.react(rnd(['smug', 'happy']), 1.2); if (!f.timedOut) room.throwCoins(1, 'sky', 'pot', seatCount); break;
-        case 'say': if (p) { const q = state?.lap?.voices ? bySeat((p.seat + 1) % seatCount) ?? p : p; q.talk = 0.6 + Math.min(2.4, f.text.length * 0.055); } break;
+        case 'say': if (p) p.talk = 0.6 + Math.min(2.4, f.text.length * 0.055); break;
         case 'bite': p?.react('horror', 2.4); ctx.shake(0.08); break;
         case 'gooseBroke': p?.react('worried', 2); break;
         case 'welch': puppets.get(f.to)?.react('cross', 3); puppets.get(f.from)?.react('smug', 3); break;
