@@ -7,7 +7,8 @@ seconds to press or pass. Pressing pays, then does something. Passing makes it w
 
 ## Run it
 
-**Windows, nothing to install:** double-click `DontPressTheButton.exe`. Your browser opens by itself.
+**Windows, nothing to install:** download [DontPressTheButton.exe](https://github.com/Gear-Box-Git/DontPressTheButton/releases/latest/download/DontPressTheButton.exe)
+and double-click it. Your browser opens by itself.
 Keep the small black window open while you play. The program is not signed, so Windows may warn you
 first: choose More info, then Run anyway. If the firewall asks, allow private networks so phones can join.
 
@@ -65,6 +66,8 @@ how often each event shows up and how often each dare succeeds.
 
 - `npm test` runs the rule, room and server tests.
 - `npm run build:exe` makes the Windows program, then `npm run build:zip` a zip of that program plus the source.
+- GitHub Actions runs the tests and builds both on every pull request. Each merge to `main` publishes them
+  as a new [release](https://github.com/Gear-Box-Git/DontPressTheButton/releases) ([`build.yml`](.github/workflows/build.yml)).
 - `npm run build:single` packs solo play and Night Shift into one HTML file in `dist/`.
 - `http://localhost:3000/?fast` makes solo matches short.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) explains how it fits together.
