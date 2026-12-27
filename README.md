@@ -64,7 +64,7 @@ how often each event shows up and how often each dare succeeds.
 ## For developers
 
 - `npm test` runs the rule, room and server tests.
-- `npm run build:exe` makes the Windows program, and `npm run build:zip` a zip with the libraries included.
+- `npm run build:exe` makes the Windows program, then `npm run build:zip` a zip of that program plus the source.
 - `npm run build:single` packs solo play and Night Shift into one HTML file in `dist/`.
 - `http://localhost:3000/?fast` makes solo matches short.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) explains how it fits together.
