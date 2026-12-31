@@ -9,8 +9,8 @@ test('defaults match the concept, minus Voice swap', () => {
   assert.equal(CONFIG.turn.seconds, 10);
   assert.deepEqual(CONFIG.odds, [[50, 35, 15, 0], [40, 35, 20, 5], [30, 35, 25, 10], [20, 35, 30, 15], [15, 25, 35, 25], [10, 20, 35, 35]]);
   assert.deepEqual([CONFIG.death.from, CONFIG.death.to, CONFIG.coins.potStart, CONFIG.coins.dare], [18, 24, 1, 5]);
-  assert.equal(EVENT_IDS.length, 19);
-  assert.deepEqual([0, 1, 2, 3].map((t) => EVENT_IDS.filter((id) => EVENTS[id].tier === t).length), [5, 4, 5, 5]);
+  assert.equal(EVENT_IDS.length, 33);
+  assert.deepEqual([0, 1, 2, 3].map((t) => EVENT_IDS.filter((id) => EVENTS[id].tier === t).length), [7, 9, 9, 8]);
 });
 
 test('passing adds a coin and a lamp, pressing takes the pot and resets both', () => {
@@ -127,7 +127,8 @@ test('kinds of event follow the odds table at every heat', () => {
 
 test('each pile is dealt right through before it is reshuffled', () => {
   const m = game({ over: { odds: Array.from({ length: 6 }, () => [100, 0, 0, 0]) } });
-  for (let r = 0; r < 5; r++) assert.equal(new Set([0, 0, 0, 0, 0].map(() => m.draw(0))).size, 5);
+  const kind = EVENT_IDS.filter((id) => EVENTS[id].tier === 0);
+  for (let r = 0; r < 5; r++) assert.equal(new Set(kind.map(() => m.draw(0))).size, kind.length);
 });
 
 test('disabled events never appear, even when a whole pile or the whole deck is off', () => {

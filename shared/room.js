@@ -7,6 +7,7 @@ import { CHARACTERS, CHAR } from './characters.js';
 import { cleanRules, withOverrides } from './config.js';
 import { overButton, restHand } from './layout.js';
 import { EVENT_IDS } from './events.js';
+import { bok } from './lines.js';
 
 export const MODES = ['standard', 'sofa', 'audience'];
 export const POSES = ['rest', 'hover', 'press', 'cover', 'up', 'point', 'wave'];
@@ -191,7 +192,8 @@ export class Room {
   say(pid, text) {
     const s = this.seats.find((x) => x.pid === pid);
     this.pending ??= [];
-    this.pending.push({ k: 'say', p: pid, text, bot: !!s?.bot || !s?.cid });
+    const chicken = this.match?.player(pid)?.chicken > 0;
+    this.pending.push({ k: 'say', p: pid, text: chicken ? bok(text) : text, bot: !!s?.bot || !s?.cid });
     const p = this.match?.player(pid);
     if (p) this.match.spoke(p);
   }

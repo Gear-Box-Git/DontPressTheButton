@@ -4,7 +4,7 @@ Plain ES modules, no build step. Node serves files and hosts rooms (`server/inde
 Three.js draws. The browser import map gives `three` and `three/addons/`.
 
 - `shared/` runs on the server AND in the browser. `match.js` is the referee (all rules),
-  `events.js` the 19 events, `dares.js`, `bots.js`, `room.js` (seats, clients, modes),
+  `events.js` the 33 events, `dares.js`, `bots.js`, `room.js` (seats, clients, modes),
   `config.js` (every tunable number), `layout.js` (where things are), `characters.js`, `lines.js`.
 - `client/net.js` gives the UI one connection object, either a WebSocket or an in-browser `Room` (solo play).
 - `client/stage/stage.js` is the 3D scene. It knows nothing about the network or HTML.

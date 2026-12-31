@@ -25,6 +25,7 @@ export async function createStage(canvas, { quality = 'medium' } = {}) {
   const puppets = new Map();
   let seatCount = 5, state = null, view = { kind: 'menu' }, time = 0;
   let size = { w: 1280, h: 800, dpr: 1 };
+  let flip = 0; // 1 while the room is the wrong way up
   let shakeAmt = 0, panX = 0, panY = 0, lookX = 0, lookY = 0;
   let localPose = 'rest', localVoice = 0, lastPoint = null;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -183,8 +184,8 @@ export async function createStage(canvas, { quality = 'medium' } = {}) {
       if (e.blocked) return e.p === p.id ? 'smug' : 'cross';
       if (['payday', 'cake', 'refund', 'umbrella'].includes(e.id)) return rnd(['happy', 'joy', 'happy']);
       if (e.id === 'goose') return rnd(['worried', 'gasp', 'worried']);
-      if (['ducks', 'gravity', 'chairs'].includes(e.id)) return rnd(['shout', 'gasp', 'happy', 'joy']);
-      if (['bill', 'trapdoor', 'snitch', 'tiny', 'hotseat'].includes(e.id)) return e.p === p.id ? 'horror' : rnd(['happy', 'smug', 'gasp']);
+      if (['ducks', 'gravity', 'chairs', 'disco', 'toast', 'bighead', 'upside', 'horse', 'pigeon', 'potato'].includes(e.id)) return rnd(['shout', 'gasp', 'happy', 'joy']);
+      if (['bill', 'trapdoor', 'snitch', 'tiny', 'hotseat', 'pie', 'sneeze', 'chicken'].includes(e.id)) return e.p === p.id ? 'horror' : rnd(['happy', 'smug', 'gasp']);
       return rnd(['shout', 'worried', 'gasp']);
     }
     if (s.phase === 'turn') {
@@ -204,7 +205,7 @@ export async function createStage(canvas, { quality = 'medium' } = {}) {
         case 'press': case 'fake': {
           const i = f.button ?? 0;
           room.pressDome(i);
-          p?.slap(buttonAt(i, V()).setY(BUTTON_Y + 0.05));
+          if (!f.pigeon) p?.slap(buttonAt(i, V()).setY(BUTTON_Y + 0.05));
           ctx.shake(f.k === 'press' ? 0.12 : 0.06);
           if (f.k === 'fake') p?.react('cross', 2.5);
           break;
@@ -228,7 +229,9 @@ export async function createStage(canvas, { quality = 'medium' } = {}) {
   function coinsFx(f) {
     const seat = seatOf(f.p), n = Math.abs(f.d);
     if (f.why === 'gravity') return;
-    if (f.d > 0) room.throwCoins(n, f.why === 'pot' ? 'pot' : 'sky', seat, seatCount);
+    const middle = { soup: 2.5, blackhole: 3.2, burp: 3.2 }[f.why];
+    if (middle) room.throwCoins(n, f.d > 0 ? V(0, middle, 0) : seat, f.d > 0 ? seat : V(0, middle, 0), seatCount);
+    else if (f.d > 0) room.throwCoins(n, f.why === 'pot' ? 'pot' : 'sky', seat, seatCount);
     else if (f.why === 'clock' || f.why === 'fake') room.throwCoins(n, seat, 'pot', seatCount);
     else if (f.why === 'death') room.throwCoins(n, seat, V(0, BUTTON_Y, 0), seatCount);
     else if (f.why !== 'goose') room.throwCoins(n, seat, V((Math.random() - 0.5) * 2, 6.4, -0.5), seatCount);
@@ -270,7 +273,7 @@ export async function createStage(canvas, { quality = 'medium' } = {}) {
     const rad = Math.hypot(A.x, A.z), max = 1.75;
     if (rad > max) { A.x *= max / rad; A.z *= max / rad; }
     // Reaching above the horizon lifts the hand, so you can point at faces.
-    A.y = hoverHeight(A.x, A.z) + (hit && rad <= max ? 0 : clamp((y + 0.1) * 0.7, 0, 0.55));
+    A.y = hoverHeight(A.x, A.z) + (hit && rad <= max ? 0 : clamp(((flip > 0.5 ? -y : y) + 0.1) * 0.7, 0, 0.55));
     if (me && state?.events?.some((e) => e.id === 'gravity')) A.copy(r.origin).addScaledVector(r.direction, 1.7); // snatching at the air
     const hand = [A.x, A.y, A.z].map((v) => +v.toFixed(3));
     const who = pickPuppet(r);
@@ -286,7 +289,7 @@ export async function createStage(canvas, { quality = 'medium' } = {}) {
     }
     g = g.map((v) => +v.toFixed(2));
     if (me) { me.pose.h = hand; me.pose.g = own ?? g; }
-    lookX = x; lookY = y;
+    lookX = flip > 0.5 ? -x : x; lookY = flip > 0.5 ? -y : y;
     return { h: (state?.buttons ?? 1) > 1 ? turnPair(hand, -1, []).map((v) => +v.toFixed(3)) : hand, g };
   }
   function pick(x, y) {
@@ -308,7 +311,7 @@ export async function createStage(canvas, { quality = 'medium' } = {}) {
     const p = puppets.get(pid);
     if (!p || !p.root.visible) return { x: 0, y: 0, visible: false };
     if (p === local()) return { x: size.w / 2, y: size.h * 0.86, visible: true };
-    p.headWorld(A); A.y += 0.62 * p.offset.scale;
+    p.headWorld(A); A.y += (flip > 0.5 ? -0.55 : 0.62) * p.offset.scale * (p.headScale ?? 1); // whichever end is up
     A.project(camera);
     return { x: ((A.x + 1) / 2) * size.w, y: ((1 - A.y) / 2) * size.h, visible: A.z < 1 && Math.abs(A.x) < 1.6 && Math.abs(A.y) < 2 };
   }
@@ -346,6 +349,9 @@ export async function createStage(canvas, { quality = 'medium' } = {}) {
     }
     camera.up.set(0, 1, 0);
     camera.lookAt(camAt);
+    const over = state?.lap?.upside && state.phase !== 'over' ? 1 : 0;
+    flip = flip + clamp(over - flip, -dt * 0.9, dt * 0.9);
+    if (flip) camera.rotateZ(flip * flip * (3 - 2 * flip) * Math.PI);
     if (me && Math.abs(me.offset.rot.z) > 0.001) camera.rotateZ(clamp(me.offset.rot.z, -0.6, 0.6));
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   }

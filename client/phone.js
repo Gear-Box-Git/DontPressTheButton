@@ -205,7 +205,7 @@ function drawPlay(fresh) {
   $('.who').innerHTML = `${face(my.char)}<span>${esc(my.name)}${my.umbrella ? ' ☂' : ''}</span>`;
   $('.top .coins').innerHTML = `<span class="coin"></span><span aria-label="${my.coins} coins">${my.coins}</span>`;
   $('.potline').innerHTML = s.heat === null ? 'Pot ? Lamps ?' : `Pot ${s.pot} ${Array.from({ length: s.lamps }, (_, i) => `<span class="lamp ${i < s.heat ? 'on' : ''}"></span>`).join('')}`;
-  $('.potline').setAttribute('aria-label', s.heat === null ? 'Too dark to see the pot' : `Pot ${s.pot}, ${s.heat} of ${s.lamps} lamps lit`);
+  $('.potline').setAttribute('aria-label', s.heat === null ? 'You cannot see the pot' : `Pot ${s.pot}, ${s.heat} of ${s.lamps} lamps lit`);
   drawNote(s, my, active, mine);
   drawMain(s, my, active, mine);
   drawSettle(s);
@@ -215,6 +215,7 @@ function drawNote(s, my, active, mine) {
   const out = [];
   const ev = s.events.filter((e) => e.id !== 'goose' || s.phase === 'event');
   if (s.phase === 'intro') out.push('<div class="big">Peek at your dare</div><p>Nobody else can see it. Act normal.</p>');
+  else if (s.pigeon) out.push('<div class="big">Pigeon\'s turn</div><p>It has no plan.</p>');
   else if (s.phase === 'turn' && mine) {
     out.push('<div class="big">Your turn: <span id="clock"></span></div>');
     const o = s.offers.filter((x) => x.to === me && x.status === 'open').slice(-2);
@@ -236,6 +237,12 @@ function drawNote(s, my, active, mine) {
   if (el.dataset.html === html) return;
   el.dataset.html = html; el.innerHTML = html;
   el.querySelectorAll('[data-spoke]').forEach((b) => { b.onclick = () => { accused = b.dataset.spoke; send({ k: 'accuse', who: accused }); buzz(20); draw(); }; });
+}
+
+function wireFast(fn) {
+  const b = $('.grab');
+  b.onpointerdown = (e) => { e.preventDefault(); fn(); };
+  b.onclick = (e) => { if (e.detail === 0) fn(); };
 }
 
 function setMain(k, html) {
@@ -260,11 +267,22 @@ function drawMain(s, my, active, mine) {
     }
     if ((e = open('ducks'))) return drawDucks(e);
     if ((e = open('gravity'))) return drawCoins(e);
-    const won = s.events.find((x) => x.data.by);
+    if ((e = open('disco')) && !e.data.won) { // counts on the way down, so nobody has to lift off neatly
+      if (setMain('disco', '<button class="grab">Dance!<small>Tap as fast as you can</small></button>')) wireFast(() => { act({ t: 'grab', what: 'disco' }); buzz(8); });
+      return;
+    }
+    e = s.events.find((x) => x.id === 'potato' && !x.blocked);
+    if (e && !e.data.boom) {
+      if (e.data.by !== me) return setMain(`potato${e.data.by}`, `<div class="stamp">${face(s.players.find((p) => p.id === e.data.by)?.char)}<div class="big">${esc(nameOf(e.data.by))} has the potato</div></div>`);
+      if (setMain('potato', '<button class="grab">Throw it!<small>Quickly. It is ticking</small></button>')) { buzz([60, 30, 60]); wireFast(() => act({ t: 'toss' })); }
+      return;
+    }
+    const won = s.events.find((x) => x.data.by && x.id !== 'potato');
     if (won) return setMain(`won${won.id}`, `<div class="stamp">${won.id === 'ducks' ? duck(true) : ''}<div class="big">${won.data.by === me ? 'Got it!' : `${esc(nameOf(won.data.by))} got it`}</div></div>`);
     if (s.goose && s.events.some((x) => x.id === 'goose')) return setMain('shh', '<div class="stamp"><div class="big">Shhh.</div><p>Say one word and the goose takes a coin. When it starts prowling, report anyone who talks.</p></div>');
   }
   if (s.phase === 'dying') return setMain('dying', '<div class="stamp"><div class="big">Look at the big screen</div></div>');
+  if (s.pigeon) return setMain('pigeon', '<div class="stamp"><div class="big">The pigeon has this one</div><p>Hands off. It is thinking.</p></div>');
   if (s.phase === 'turn' && !mine && active.tiny) {
     const k = `lift${s.lifted}${!!my.tiny}`;
     if (s.lifted || my.tiny) return setMain(k, `<div class="stamp">${face(active.char)}<div class="big">${s.lifted ? `${esc(nameOf(s.lifted))} ${s.lifted === me ? 'are' : 'is'} holding ${esc(active.name)}` : 'You are too tiny to lift anyone'}</div></div>`);
@@ -291,7 +309,7 @@ function pass_() { if (state?.mustPress) return nope(); act({ t: 'pass' }); buzz
 function nope() { const p = $('.pad'); p?.classList.remove('nope'); void p?.offsetWidth; p?.classList.add('nope'); toast('No passing now'); buzz([30, 30, 30]); }
 
 // ---- the thumb
-const isMine = () => state?.phase === 'turn' && state.turn === me;
+const isMine = () => state?.phase === 'turn' && state.turn === me && !state.pigeon;
 const canPressNow = () => isMine() && !(state.players.find((p) => p.id === me)?.tiny && !state.lifted);
 
 function wirePad(el) {

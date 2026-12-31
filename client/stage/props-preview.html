@@ -17,10 +17,12 @@ const order = (q.get('order') || (q.get('view') === 'seat' ? 'fern,edna,pip,mina
 const who = q.get('who') || 'mina';
 const fit = () => stage.resize(innerWidth, innerHeight, 1);
 fit(); addEventListener('resize', fit);
-let S;
+let S, due = [];
+const duties = () => { const go = due.filter((x) => S.now >= x.at); due = due.filter((x) => S.now < x.at); for (const x of go) x.fn(); };
 function reset() {
-  S = { now: 1e5, phase: 'event', phaseAt: 1e5, phaseEnds: 1e9, turn: who, heat: 1, pot: 2, lamps: 5, presses: 8, mustPress: false, buttons: 1, lap: { lights: 0, twobuttons: 0 }, water: 0, twice: false, danger: false, hot: false, lifted: null, events: [], offers: [], goose: null, result: null,
-    players: order.map((c, i) => ({ id: c, char: c, name: CHARACTERS.find((x) => x.id === c).name, seat: i, coins: [5, 7, 9, 4, 14, 8][i], missing: 0, tiny: 0, umbrella: false })) };
+  due = [];
+  S = { now: 1e5, phase: 'event', phaseAt: 1e5, phaseEnds: 1e9, turn: who, heat: 1, pot: 2, lamps: 5, presses: 8, mustPress: false, buttons: 1, lap: { lights: 0, twobuttons: 0, horse: 0, kevin: 0, upside: 0, bighead: 0 }, pigeon: false, pigeonNext: false, water: 0, twice: false, danger: false, hot: false, lifted: null, events: [], offers: [], goose: null, result: null,
+    players: order.map((c, i) => ({ id: c, char: c, name: CHARACTERS.find((x) => x.id === c).name, seat: i, coins: [5, 7, 9, 4, 14, 8][i], missing: 0, tiny: 0, pied: 0, chicken: 0, umbrella: false })) };
   stage.setState(null);
   stage.setPlayers(S.players, n);
   stage.setView({ kind: q.get('view') || 'room', pid: order[0] });
@@ -47,6 +49,18 @@ function begin(id, at = S.now) {
   if (id === 'water') S.water = 3;
   if (id === 'twice') S.twice = true;
   if (id === 'hotseat') S.hot = true;
+  if (['horse', 'kevin', 'upside', 'bighead'].includes(id)) S.lap[id] = 5;
+  if (id === 'pigeon') S.pigeonNext = true;
+  if (id === 'pie') P(who).pied = 1;
+  if (id === 'chicken') P(who).chicken = 2;
+  const half = (key, s, fx, change) => { d[key] = at + s * 1000; due.push({ at: d[key], fn: () => { change?.(); stage.setState(S); stage.fx([fx()]); } }); };
+  if (id === 'disco') { d.closeAt = d.openAt + cfg.danceSeconds * 1000; d.moves = Object.fromEntries(S.players.map((p) => [p.id, 0])); for (let i = 0; i < 40; i++) due.push({ at: d.openAt + i * 200, fn: () => { d.moves[order[(i * 7) % n]]++; } }); half('closeAt', cfg.landSeconds + cfg.danceSeconds, () => ({ k: 'danceWin', won: [who] }), () => { d.won = [who]; }); e.until = d.closeAt + 3500; }
+  if (id === 'toast') { d.slices = Object.fromEntries(S.players.map((p, i) => [p.id, i % 5])); half('popAt', cfg.popSeconds, () => ({ k: 'toastPop' })); }
+  if (id === 'sneeze') half('blowAt', cfg.sniffSeconds, () => ({ k: 'achoo', p: who }));
+  if (id === 'cow') { d.hit = who; half('landAt', cfg.fallSeconds, () => ({ k: 'cowLand', p: who })); }
+  if (id === 'soup') half('serveAt', cfg.stirSeconds, () => ({ k: 'soupServed', each: 7 }), () => { for (const p of S.players) p.coins = 7; });
+  if (id === 'blackhole') { for (const p of S.players) p.coins -= 3; half('burpAt', cfg.burpSeconds, () => ({ k: 'burp', p: who, n: 15 }), () => { d.to = who; P(who).coins += 15; }); }
+  if (id === 'potato') { Object.assign(d, { by: who, from: null, tossedAt: at, liveAt: at + 2000, tosses: 0 }); for (let i = 1; i < 6; i++) due.push({ at: at + 1500 + i * 1000, fn: () => { d.from = d.by; d.by = order[(i * 2) % n]; d.tossedAt = S.now; } }); half('x', 8, () => ({ k: 'boom', p: d.by }), () => { d.boom = true; d.boomAt = S.now; }); e.until = at + 11000; }
   if (id === 'chairs') for (const p of S.players) p.seat = (p.seat + 1) % n;
   if (id === 'goose') { S.goose = { has: 0, max: 3, openAt: at + 4500, until: at + 24500, target: null }; e.until = at + 4500; }
   S.events = [...S.events, e];
@@ -59,7 +73,7 @@ const real = stage.renderer.render.bind(stage.renderer), noop = () => {};
 /** Advance `sec` seconds without drawing, then draw once. */
 function run(sec, dt = 0.05) {
   stage.renderer.render = noop;
-  for (let t = 0; t < sec; t += dt) { S.now += dt * 1000; S.events = S.events.map((e) => e); stage.frame(dt); }
+  for (let t = 0; t < sec; t += dt) { S.now += dt * 1000; S.events = S.events.map((e) => e); duties(); stage.frame(dt); }
   stage.renderer.render = real; stage.frame(0.001);
 }
 const tick = () => { // drop finished events
@@ -74,7 +88,7 @@ else {
   for (const id of Object.keys(EVENTS)) { const b = document.createElement('button'); b.textContent = id; b.onclick = () => { reset(); begin(id); }; document.querySelector('nav').append(b); }
   for (const [k, f] of Object.entries({ bite: () => { S.goose.has++; stage.fx([{ k: 'bite', p: who, has: S.goose.has }]); }, death: () => { reset(); set({ phase: 'dying', phaseAt: S.now, danger: true }); }, over: () => set({ phase: 'over', phaseAt: S.now - 6000, result: { winners: [who] } }), fake: () => stage.fx([{ k: 'fake', p: who, button: 1 }]) })) { const b = document.createElement('button'); b.textContent = k; b.onclick = f; document.querySelector('nav').append(b); }
   let t = performance.now();
-  (function loop(x) { const dt = Math.max(0, x - t) / 1000; t = x; S.now += dt * 1000; tick(); stage.frame(dt); requestAnimationFrame(loop); })(t);
+  (function loop(x) { const dt = Math.max(0, x - t) / 1000; t = x; S.now += dt * 1000; duties(); tick(); stage.frame(dt); requestAnimationFrame(loop); })(t);
 }
 window.ready = true;
 </script>

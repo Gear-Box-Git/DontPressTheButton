@@ -45,16 +45,30 @@ export const CONFIG = {
     umbrella: { seconds: 4 },
     refund: { coins: 1, seconds: 4.5 },
     ducks: { coins: 5, seconds: 18, landSeconds: 2.2 },
+    // `seconds` is how long the winner gets to be smug.
+    disco: { coins: 4, landSeconds: 1.6, danceSeconds: 8, seconds: 3.5, maxMovesPerSecond: 8 },
+    toast: { maxCoins: 4, popSeconds: 1.9, seconds: 5.5 },
 
     chairs: { seconds: 5 },
     gravity: { seconds: 15, landSeconds: 1.2, maxCatchesPerSecond: 6 },
     lights: { laps: 1, seconds: 3.5 },
     twobuttons: { laps: 1, seconds: 4, fakeCost: 1 },
+    horse: { laps: 1, seconds: 5 },
+    kevin: { laps: 1, seconds: 4.5 },
+    upside: { laps: 1, seconds: 4 },
+    bighead: { laps: 1, seconds: 4 },
+    // The pigeon makes up its mind this far into the turn, as a share of the clock.
+    pigeon: { seconds: 4.5, decides: [0.35, 0.75], pressChance: 0.5 },
 
     bill: { coinsEach: 2, seconds: 5 },
     trapdoor: { turns: 1, seconds: 4.5 },
     snitch: { seconds: 7 },
     tiny: { turns: 2, seconds: 4.5 },
+    pie: { turns: 1, seconds: 4.5 },
+    sneeze: { coins: 5, sniffSeconds: 2.4, seconds: 5.5 },
+    chicken: { turns: 2, coins: 2, seconds: 5 },
+    // The fuse is random and secret. `holdSeconds` is the least time anybody has to hold it.
+    potato: { coins: 5, landSeconds: 2, fuseSeconds: [6, 14], holdSeconds: 0.5, seconds: 3 },
     // The goose arrives, then stays while play carries on around it.
     goose: { coins: 3, introSeconds: 4.5, staySeconds: 20, cooldownSeconds: 1.8 },
 
@@ -63,6 +77,9 @@ export const CONFIG = {
     robin: { seconds: 5.5 },
     hotseat: { seconds: 3.5 },
     twice: { seconds: 4 },
+    cow: { coins: 4, fallSeconds: 3, seconds: 6.5 },
+    soup: { stirSeconds: 3.4, seconds: 6.5 },
+    blackhole: { coinsEach: 3, burpSeconds: 4, seconds: 7 },
   },
 
   deals: { maxCoins: 9, settleSeconds: 8 },
@@ -76,6 +93,8 @@ export const CONFIG = {
     thinkSeconds: [2, 7],
     grabSeconds: [1.6, 5.5],
     catchesPerSecond: 1.1,
+    movesPerSecond: [2, 5],
+    potatoSeconds: [0.7, 2.2],
     chatterChance: 0.4,
     dealChance: 0.08,
     keepsWord: 0.6,
@@ -129,7 +148,7 @@ export function cleanRules(r = {}) {
   };
   out.death.from = Math.round(num(r.death?.from, 1, 60, c.death.from));
   out.death.to = Math.max(out.death.from, Math.round(num(r.death?.to, 1, 60, c.death.to)));
-  if (Array.isArray(r.events?.disabled)) out.events.disabled = r.events.disabled.filter((x) => typeof x === 'string').slice(0, 40);
+  if (Array.isArray(r.events?.disabled)) out.events.disabled = r.events.disabled.filter((x) => typeof x === 'string').slice(0, 100);
   const ok = Array.isArray(r.odds) && r.odds.length === c.odds.length
     && r.odds.every((row) => Array.isArray(row) && row.length === 4 && row.every((v) => Number.isFinite(v) && v >= 0 && v <= 100)
       && Math.abs(row.reduce((a, b) => a + b, 0) - 100) < 0.01);

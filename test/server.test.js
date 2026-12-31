@@ -1,3 +1,4 @@
+import { EVENT_IDS } from '../shared/events.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
@@ -7,7 +8,7 @@ import { createServer } from '../server/index.js';
 const FAST = {
   turn: { seconds: 0.5, gapSeconds: 0.01, suspenseSeconds: 0.01 }, death: { from: 3, to: 4, seconds: 0.05 },
   bots: { thinkSeconds: [0.02, 0.05], grabSeconds: [0.02, 0.05] },
-  events: Object.fromEntries(['payday', 'cake', 'umbrella', 'refund', 'ducks', 'chairs', 'gravity', 'lights', 'twobuttons', 'bill', 'trapdoor', 'snitch', 'tiny', 'tax', 'water', 'robin', 'hotseat', 'twice'].map((id) => [id, { seconds: 0.05, landSeconds: 0.01 }])),
+  events: Object.fromEntries(EVENT_IDS.map((id) => [id, { seconds: 0.05, landSeconds: 0.01, danceSeconds: 0.05, popSeconds: 0.02, sniffSeconds: 0.02, fuseSeconds: [0.05, 0.1], fallSeconds: 0.02, stirSeconds: 0.02, burpSeconds: 0.02 }])),
 };
 FAST.events.goose = { introSeconds: 0.05, staySeconds: 0.2 };
 

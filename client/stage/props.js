@@ -325,3 +325,122 @@ export function makeBoat() {
 }
 export function makeShoe() { return group(ball(mat('#1a1512', { roughness: 0.4 }), [0.12, 0.1, 0.24], [0, 0, 0]), ball(mat('#1a1512', { roughness: 0.4 }), [0.1, 0.13, 0.11], [0, 0.07, -0.11])); }
 export function makeBottle() { return group(rod(mat('#3f9b6b', { transparent: true, opacity: 0.85, roughness: 0.15 }), 0.08, 0.3, [0, 0, 0], [0, 0, 1.4]), rod(mat('#3f9b6b'), 0.035, 0.14, [-0.21, 0.035, 0], [0, 0, 1.4]), rod(mat('#c79457'), 0.03, 0.06, [-0.3, 0.05, 0], [0, 0, 1.4])); }
+
+// ---- livestock and lunch, for the sillier half of the deck
+/** Googly eyes on both sides of a head, bulging out at (±x, y, z). */
+function googly(g, x, y, z, r) {
+  for (const s of [1, -1]) g.add(ball(mat('#ffffff', { roughness: 0.2 }), r, [s * x, y, z]), ball(mat('#15100c', { roughness: 0.2 }), r * 0.52, [s * (x + r * 0.5), y - r * 0.12, z + r * 0.66]));
+}
+/** Hooves on y = 0, looks along +z, about 2.6 tall. `head` nods, `legs` swing. */
+export function makeHorse() {
+  const coat = felt('#a5622f'), dark = felt('#3a2114'), nose = felt('#d9a679'), hoof = mat('#2a1a10');
+  const g = new THREE.Group(), head = new THREE.Group();
+  g.add(ball(coat, [0.42, 0.46, 0.85], [0, 1.35, 0]), ball(coat, [0.26, 0.62, 0.3], [0, 1.85, 0.75], [0.45, 0, 0]), ball(dark, [0.1, 0.5, 0.13], [0, 1.2, -0.95], [0.3, 0, 0]));
+  for (let i = 0; i < 5; i++) g.add(ball(dark, [0.09, 0.17, 0.15], [0, 2.3 - i * 0.17, 0.72 - i * 0.1]));
+  const legs = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, z]) => {
+    const l = new THREE.Group();
+    l.position.set(x * 0.24, 1.15, z * 0.52);
+    l.add(rod(coat, 0.1, 1, [0, -0.5, 0]), rod(hoof, 0.125, 0.16, [0, -1.07, 0]));
+    g.add(l);
+    return l;
+  });
+  head.position.set(0, 2.35, 0.95);
+  head.add(ball(coat, [0.2, 0.22, 0.27], [0, 0, 0]), ball(coat, [0.16, 0.16, 0.36], [0, -0.09, 0.25], [0.3, 0, 0]), ball(nose, [0.17, 0.15, 0.17], [0, -0.19, 0.5]), ball(dark, [0.09, 0.09, 0.17], [0, 0.21, 0.07]));
+  for (const s of [1, -1]) head.add(spike(coat, 0.06, 0.2, [s * 0.12, 0.26, -0.06], [0, 0, -s * 0.2]), ball(hoof, 0.026, [s * 0.07, -0.15, 0.655]));
+  const teeth = group(...[-1.5, -0.5, 0.5, 1.5].map((x) => block(mat('#fff8e4', { roughness: 0.3 }), [0.046, 0.08, 0.03], [x * 0.05, 0, 0])));
+  teeth.position.set(0, -0.29, 0.61);
+  head.add(teeth);
+  googly(head, 0.15, 0.1, 0.14, 0.095);
+  g.add(head);
+  return { group: g, head, legs, teeth };
+}
+/** Hooves on y = 0, looks along +z, about 1.4 tall. */
+export function makeCow() {
+  const white = felt('#fbf6ea'), black = felt('#1c1a1a'), pink = felt('#ff9fb4'), g = new THREE.Group(), head = new THREE.Group();
+  g.add(ball(white, [0.46, 0.44, 0.72], [0, 0.82, 0]), ball(black, [0.3, 0.27, 0.3], [0.23, 0.98, 0.2]), ball(black, [0.27, 0.3, 0.26], [-0.25, 0.93, -0.25]), ball(black, [0.2, 0.18, 0.2], [0.24, 0.8, -0.5]), ball(pink, [0.18, 0.12, 0.18], [0, 0.42, -0.25]), rod(white, 0.025, 0.6, [0, 0.8, -0.74], [0.25, 0, 0]), ball(black, 0.07, [0, 0.5, -0.82]));
+  const legs = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, z]) => {
+    const l = new THREE.Group();
+    l.position.set(x * 0.26, 0.6, z * 0.42);
+    l.add(rod(white, 0.1, 0.5, [0, -0.25, 0]), rod(mat('#2a1a10'), 0.115, 0.12, [0, -0.54, 0]));
+    g.add(l);
+    return l;
+  });
+  head.position.set(0, 1.18, 0.75);
+  head.add(ball(white, [0.26, 0.27, 0.27]), ball(black, [0.15, 0.17, 0.12], [0.13, 0.1, 0.14]), ball(pink, [0.22, 0.15, 0.17], [0, -0.13, 0.22]));
+  for (const s of [1, -1]) head.add(ball(mat('#5b2b35'), 0.03, [s * 0.08, -0.1, 0.375]), ball(pink, [0.16, 0.07, 0.05], [s * 0.33, 0.1, 0], [0, 0, s * -0.25]), spike(mat('#f1e2bd'), 0.05, 0.2, [s * 0.16, 0.32, 0], [0, 0, -s * 0.35]));
+  googly(head, 0.11, 0.1, 0.22, 0.09);
+  g.add(head, ball(gold(), 0.09, [0, 0.78, 0.76]));
+  return { group: g, head, legs };
+}
+/** Feet on y = 0, looks along +z, about 0.75 tall, dressed for management. */
+export function makePigeon() {
+  const grey = felt('#8d97a8'), neck = mat('#3f8f7c', { metalness: 0.35, roughness: 0.4 }), leg = mat('#ff6f61'), g = new THREE.Group(), head = new THREE.Group();
+  g.add(ball(grey, [0.19, 0.2, 0.31], [0, 0.34, 0], [-0.25, 0, 0]), ball(grey, [0.1, 0.05, 0.2], [0, 0.27, -0.34], [0.1, 0, 0]), ball(neck, [0.115, 0.17, 0.12], [0, 0.5, 0.18], [0.25, 0, 0]));
+  const wings = [1, -1].map((s) => { const w = new THREE.Group(); w.position.set(s * 0.15, 0.42, 0.05); w.add(ball(felt('#69748a'), [0.05, 0.14, 0.27], [s * 0.03, -0.06, -0.1], [-0.2, 0, 0])); g.add(w); return w; });
+  const legs = [1, -1].map((s) => { const l = new THREE.Group(); l.position.set(s * 0.075, 0.2, 0.02); l.add(rod(leg, 0.018, 0.19, [0, -0.095, 0]), ball(leg, [0.05, 0.014, 0.08], [0, -0.187, 0.03])); g.add(l); return l; });
+  head.position.set(0, 0.68, 0.22);
+  head.add(ball(grey, [0.115, 0.115, 0.125]), spike(mat('#3a3a40'), 0.03, 0.11, [0, -0.02, 0.17], [Math.PI / 2, 0, 0]), ball(mat('#fff'), 0.03, [0, 0.015, 0.125]));
+  for (const s of [1, -1]) head.add(ball(mat('#ff8a1f', { roughness: 0.2 }), 0.042, [s * 0.082, 0.035, 0.065]), ball(mat('#15100c'), 0.022, [s * 0.112, 0.037, 0.083]));
+  // A bowler hat, so everyone knows who is in charge.
+  head.add(rod(mat('#1c1710', { roughness: 0.8 }), 0.15, 0.018, [0, 0.095, 0]), ball(mat('#1c1710', { roughness: 0.8 }), [0.098, 0.105, 0.098], [0, 0.12, 0]));
+  g.add(head, block(mat('#d81e18'), [0.05, 0.19, 0.014], [0, 0.41, 0.312], [-0.42, 0, 0]), block(mat('#d81e18'), [0.075, 0.045, 0.03], [0, 0.52, 0.3]));
+  return { group: g, head, wings, legs };
+}
+export function makePotato() {
+  const skin = mat('#b07a3e', { roughness: 0.9 }).clone(), eye = mat('#6b4520'), g = new THREE.Group();
+  g.add(ball(skin, [0.2, 0.17, 0.27]), ball(skin, [0.15, 0.15, 0.16], [0.05, 0.04, 0.12]));
+  for (const [x, y, z] of [[0.12, 0.1, 0.1], [-0.15, 0.05, 0.12], [-0.08, 0.13, -0.12], [0.17, -0.02, -0.06]]) g.add(ball(eye, 0.022, [x, y, z]));
+  const spark = ball(mat('#fff1a0', { emissive: '#ffb02e', emissiveIntensity: 3 }), 0.05, [0, 0.42, -0.06]);
+  g.add(rod(mat('#efe3c4'), 0.018, 0.26, [0, 0.27, -0.03], [-0.2, 0, 0]), spark);
+  g.userData = { skin, spark };
+  return g;
+}
+export function makeSlice(coins = 0) {
+  const crust = mat('#9a5a25', { roughness: 0.9 }), crumb = mat('#e8b566', { roughness: 0.95 });
+  const g = group(block(crust, [0.5, 0.42, 0.1], [0, 0.21, 0]), rod(crust, 0.15, 0.1, [-0.12, 0.42, 0], [Math.PI / 2, 0, 0]), rod(crust, 0.15, 0.1, [0.12, 0.42, 0], [Math.PI / 2, 0, 0]), block(crumb, [0.42, 0.38, 0.115], [0, 0.22, 0]), rod(crumb, 0.12, 0.115, [-0.11, 0.41, 0], [Math.PI / 2, 0, 0]), rod(crumb, 0.12, 0.115, [0.11, 0.41, 0], [Math.PI / 2, 0, 0]));
+  for (let i = 0; i < coins; i++) { const c = coin(0.085); c.position.set(((i % 2) - 0.5) * 0.2, 0.13 + (i >> 1) * 0.2, 0.07); c.rotation.x = Math.PI / 2; g.add(c); }
+  return g;
+}
+export function makeToaster() {
+  const m = mat('#2aa79b', { roughness: 0.28 }), trim = chrome(), g = group(
+    block(m, [1.5, 0.7, 0.8], [0, 0.42, 0]), rod(m, 0.12, 1.5, [0, 0.72, 0.29], [0, 0, Math.PI / 2]), rod(m, 0.12, 1.5, [0, 0.72, -0.29], [0, 0, Math.PI / 2]), block(m, [1.5, 0.24, 0.58], [0, 0.72, 0]),
+    block(trim, [1.56, 0.1, 0.86], [0, 0.08, 0]), block(mat('#fff3d0'), [1.52, 0.1, 0.82], [0, 0.34, 0]),
+    ball(mat('#1c1710'), [0.09, 0.09, 0.04], [-0.5, 0.55, 0.41]), ball(mat('#1c1710'), [0.09, 0.09, 0.04], [-0.25, 0.55, 0.41]), ball(mat('#d81e18'), [0.06, 0.06, 0.04], [0.5, 0.55, 0.41]));
+  for (const z of [-0.18, 0.18]) g.add(block(mat('#ff6a1f', { emissive: '#ff4a10', emissiveIntensity: 1.5 }), [1.2, 0.02, 0.17], [0, 0.845, z]));
+  const bread = [-0.32, 0.32].map((x) => { const b = makeSlice(); b.position.set(x, 0.55, 0.18); g.add(b); return b; });
+  g.userData.bread = bread;
+  const lever = block(mat('#1c1710'), [0.16, 0.08, 0.26], [0.83, 0.6, 0]);
+  g.add(lever);
+  g.userData.lever = lever;
+  return g;
+}
+export function makeDiscoBall() {
+  const g = new THREE.Group(), tiles = [];
+  for (let r = 0; r < 11; r++) {
+    const v = (r + 0.5) / 11 * Math.PI, n = Math.max(4, Math.round(Math.sin(v) * 24));
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; tiles.push(new THREE.BoxGeometry(0.105, 0.115, 0.02).applyMatrix4(new THREE.Matrix4().makeTranslation(0, 0, 0.47).premultiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(v - Math.PI / 2, a, 0, 'YXZ'))))); }
+  }
+  g.add(mesh(mergeGeometries(tiles), chrome()), ball(mat('#4b5160'), 0.465), rod(mat('#1c1710'), 0.015, 4, [0, 2.4, 0]));
+  return g;
+}
+export function makePie() { return group(rod(mat('#c9ccd2', { metalness: 0.7, roughness: 0.3 }), 0.36, 0.05, [0, 0, 0]), rod(mat('#c9813a', { roughness: 0.8 }), 0.33, 0.09, [0, 0.05, 0]), ball(mat('#ffe39a', { roughness: 0.4 }), [0.3, 0.15, 0.3], [0, 0.09, 0]), ball(mat('#fff4cf', { roughness: 0.5 }), [0.15, 0.12, 0.15], [0.04, 0.2, 0]), ball(mat('#d81e18', { roughness: 0.25 }), 0.06, [0.04, 0.33, 0])); }
+/** Thick custard for the front of a puppet's head. Leaves the eyes looking out. */
+export function makeCustard() {
+  const a = mat('#ffe39a', { roughness: 0.35 }), b = mat('#fff4cf', { roughness: 0.4 });
+  return group(...[[0, -0.1, 0.36, 0.2], [0.2, -0.05, 0.31, 0.15], [-0.2, -0.07, 0.31, 0.16], [0, 0.26, 0.3, 0.16], [0.2, 0.27, 0.22, 0.12], [-0.19, 0.29, 0.22, 0.13], [0.09, -0.27, 0.26, 0.13], [-0.11, -0.3, 0.26, 0.12], [-0.1, -0.46, 0.26, 0.055], [0.13, -0.43, 0.27, 0.05]].map(([x, y, z, r], i) => ball(i % 3 ? a : b, [r * 1.25, r * (i > 7 ? 2.4 : 1.05), 0.14], [x * 1.15, y, z + 0.02])));
+}
+/** Comb, wattle and beak, sized for a puppet's head. */
+export function makeChickenBits() {
+  const red = felt('#e0241c'), beak = mat('#ffae2b', { roughness: 0.4 });
+  return group(...[[0, 0.55, 0.16, 0.1], [0, 0.62, 0.02, 0.13], [0, 0.57, -0.13, 0.11]].map(([x, y, z, r]) => ball(red, [0.085, r * 1.7, r * 1.15], [x, y, z])), spike(beak, 0.15, 0.38, [0, -0.04, 0.54], [Math.PI / 2, 0, 0]), ball(red, [0.07, 0.15, 0.05], [0.07, -0.29, 0.42]), ball(red, [0.07, 0.15, 0.05], [-0.07, -0.29, 0.42]));
+}
+export function makeCauldron() {
+  const iron = mat('#33363d', { metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide });
+  const pot = mesh(once('cauldron', () => new THREE.LatheGeometry([[0, 0], [0.5, 0.05], [0.82, 0.3], [0.88, 0.62], [0.76, 0.9], [0.86, 0.98], [0.8, 1]].map(([x, y]) => new THREE.Vector2(x, y)), 36)), iron);
+  const soup = rod(mat('#e8892b', { roughness: 0.15 }), 0.77, 0.03, [0, 0.84, 0]);
+  const ladle = group(rod(chrome(), 0.03, 1.5, [0, 0.75, 0]), ball(chrome(), [0.16, 0.1, 0.16], [0, 0, 0]));
+  const bits = [['#ff7a2a', 0.09], ['#59a84a', 0.07], ['#ffc21f', 0.1], ['#ff7a2a', 0.08], ['#f6ead0', 0.09]].map(([c, r], i) => { const b = i === 2 ? mesh(duckGeometry(), duckMaterial(), { s: 0.42 }) : ball(mat(c), r); b.userData.a = i * 1.26; return b; });
+  const g = group(pot, soup, ladle, ...bits, rod(iron, 0.07, 0.3, [0.92, 0.7, 0], [0, 0, Math.PI / 2]), rod(iron, 0.07, 0.3, [-0.92, 0.7, 0], [0, 0, Math.PI / 2]));
+  g.userData = { ladle, bits };
+  return g;
+}
