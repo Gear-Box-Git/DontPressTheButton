@@ -27,7 +27,7 @@ export class Bot {
     const m = this.m;
     // Mostly remember to shut up around the goose. Mostly.
     if (m.goose && this.rng() < 0.85) return;
-    const n = m.player(about)?.name ?? 'you';
+    const n = (m.player(about) && m.nameOf(m.player(about))) ?? 'you';
     this.say(this.pid, this.one(LINES[kind]).replaceAll('{n}', n).replaceAll('{c}', extra.c ?? 2));
   }
 
@@ -50,13 +50,14 @@ export class Bot {
       m.act(this.pid, { t: 'settle', id: o.id, pay });
       this.talk(pay ? 'promised' : 'welched', to, {}, 0.9);
     }
+    this.juggle(m, me);
     return this.move(m, me);
   }
 
   plan(m, me) {
     this.aim = null; this.pose = 'rest';
     if (m.phase === 'turn') {
-      if (m.active === me) this.planTurn(m, me); else this.planWatch(m, me);
+      if (m.t.pigeonAt) this.planPigeon(m, me); else if (m.active === me) this.planTurn(m, me); else this.planWatch(m, me);
     } else if (m.phase === 'event') this.planEvent(m, me);
     else if (m.phase === 'pressed') {
       this.pose = m.active === me ? 'press' : this.one(['cover', 'up', 'up', 'rest']);
@@ -68,7 +69,7 @@ export class Bot {
   /** Would I press this? */
   pressChance(m, me) {
     const b = m.c.bots;
-    const heat = m.lap.lights ? 2 : m.heat; // cannot see lamps in the dark
+    const heat = m.lap.lights || me.pied ? 2 : m.heat; // cannot see lamps in the dark, or through custard
     let c = b.pressChance[Math.min(heat, b.pressChance.length - 1)] * this.nerve;
     if (m.presses + 1 >= m.c.death.from) c *= b.fearFactor * (me.coins > 12 ? 0.7 : 1.1);
     if (me.coins <= 2) c *= 1.25;
@@ -113,6 +114,12 @@ export class Bot {
     this.later(think, go);
   }
 
+  /** Nobody can do anything about the pigeon except have opinions. */
+  planPigeon(m, me) {
+    this.pose = this.one(['cover', 'up', 'rest', 'point']);
+    this.later(this.r(0.8, 3), () => this.talk('pigeon', me.id, {}, m.active === me ? 0.8 : 0.3));
+  }
+
   planWatch(m, me) {
     const who = m.active, b = m.c.bots;
     const scared = m.heat >= 3 || m.presses + 1 >= m.c.death.from;
@@ -155,6 +162,11 @@ export class Bot {
           });
         }
       }
+      if (e.id === 'disco' && !me.missing) {
+        this.pose = 'up';
+        const gap = 1 / this.r(...m.c.bots.movesPerSecond);
+        for (let t = wait / 1000 + this.r(0.1, 0.6); t < wait / 1000 + e.cfg.danceSeconds; t += gap * this.r(0.7, 1.3)) this.later(t, () => m.act(me.id, { t: 'grab', what: 'disco' }));
+      }
       if (e.id === 'goose') this.pose = 'cover';
       else this.later(this.r(1, 3), () => this.talk('event', e.p, {}, 0.3));
     }
@@ -191,6 +203,18 @@ export class Bot {
     }
     const pose = this.aim && !['press'].includes(this.pose) ? 'hover' : this.pose;
     return { h: this.hand.map((v) => +v.toFixed(3)), g: this.gaze.map((v) => +v.toFixed(2)), p: pose, v: 0 };
+  }
+  /** Hold the potato for a moment in disbelief, then make it someone else's problem. */
+  juggle(m, me) {
+    const d = this.current(m, 'potato')?.data;
+    if (!d || d.boom || d.by !== me.id || m.now < d.liveAt) { this.tossAt = 0; return; }
+    if (!this.tossAt || this.tossKey !== d.tossedAt) { this.tossKey = d.tossedAt; this.tossAt = m.now + this.r(...m.c.bots.potatoSeconds) * 1000; this.pose = 'up'; this.talk('potato', me.id, {}, 0.35); }
+    if (m.now < this.tossAt) return;
+    this.tossAt = 0;
+    // Mostly at whoever has the most to lose.
+    const others = m.players.filter((q) => q !== me && !q.missing).sort((a, b) => b.coins - a.coins);
+    m.act(me.id, { t: 'toss', to: (this.rng() < 0.4 ? others[0] : this.one(others.length ? others : [me])).id });
+    this.pose = 'cover';
   }
   current(m, id) { return m.current.find((e) => e.id === id); }
 }

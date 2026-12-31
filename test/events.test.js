@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EVENTS, EVENT_IDS } from '../shared/events.js';
+import { bok } from '../shared/lines.js';
 import { act, coinsOf, force, game, kinds, next, until } from './helpers.js';
 
 const grab = (m, p, what, i) => m.act(p.id, { t: 'grab', what, i });
@@ -28,11 +29,11 @@ for (const [id, prize] of [['cake', 3], ['ducks', 5]]) test(`${EVENTS[id].name}:
 });
 
 test('Umbrella: blocks the next cruel event that hits you, once', () => {
-  for (const id of ['bill', 'trapdoor', 'snitch', 'tiny']) {
+  for (const id of ['bill', 'trapdoor', 'snitch', 'tiny', 'pie', 'sneeze', 'chicken']) {
     const m = game(); m.active.umbrella = true;
     const p = force(m, id);
     assert.ok(ev(m, id).blocked && !p.umbrella);
-    assert.deepEqual([p.coins, p.missing, p.snitched, p.tiny], [11, 0, false, 0]);
+    assert.deepEqual([p.coins, p.missing, p.snitched, p.tiny, p.pied, p.chicken], [11, 0, false, 0, 0, 0]);
     assert.equal(m.view(m.players.find((q) => q !== p).id).players.find((q) => q.id === p.id).dare, null);
   }
   const m = game(); m.active.umbrella = true;
@@ -240,13 +241,141 @@ test('Everything twice: the next press runs two different events together, then 
   }
 });
 
+test('Emergency disco: the busiest dancer wins, ties share, and nobody has to dance', () => {
+  const m = game(), p = force(m, 'disco'), e = ev(m, 'disco');
+  const [a, b, c] = m.players.filter((q) => q !== p);
+  assert.equal(grab(m, a, 'disco'), false, 'the ball is still coming down');
+  m.tick(e.data.openAt + 1);
+  for (let i = 0; i < 3; i++) { grab(m, a, 'disco'); grab(m, b, 'disco'); } grab(m, c, 'disco');
+  let n = 0; for (let i = 0; i < 50; i++) n += grab(m, c, 'disco');
+  assert.equal(n, m.c.events.disco.maxMovesPerSecond - 1, 'no robots');
+  m.tick(m.now + 1001); for (let i = 0; i < 6; i++) { grab(m, a, 'disco'); grab(m, b, 'disco'); }
+  m.tick(e.data.closeAt + 1);
+  assert.deepEqual([a.coins, b.coins, c.coins], [14, 14, 10]);
+  assert.equal(grab(m, a, 'disco'), false, 'the music has stopped');
+  const m2 = game(); force(m2, 'disco'); next(m2);
+  assert.ok(coinsOf(m2).every((x) => x <= 11));
+});
+
+test('Toast: everyone gets what is on their slice, once it pops', () => {
+  const m = game(), p = force(m, 'toast'), s = ev(m, 'toast').data.slices;
+  assert.equal(p.coins, 11);
+  next(m);
+  for (const q of m.players) { assert.ok(s[q.id] >= 0 && s[q.id] <= 4); assert.equal(q.coins, (q === p ? 11 : 10) + s[q.id]); }
+});
+
+for (const id of ['horse', 'kevin', 'upside', 'bighead']) test(`${EVENTS[id].name}: lasts exactly one lap and costs nothing`, () => {
+  for (let n = 3; n <= 6; n++) {
+    const m = game({ n }); force(m, id); until(m, 'turn');
+    assert.equal(coinsOf(m).reduce((a, b) => a + b), n * 10 + 1);
+    let turns = 0;
+    while (m.lap[id]) { turns++; act(m, 'pass'); until(m, 'turn'); m.heat = 0; }
+    assert.equal(turns, n);
+  }
+});
+
+test('Kevin: everybody is Kevin on every screen, then nobody is', () => {
+  const m = game({ n: 3 }); force(m, 'kevin');
+  assert.ok(m.view().players.every((q) => q.name === 'Kevin'));
+  m.lap.kevin = 0;
+  assert.deepEqual(m.view().players.map((q) => q.name), ['Ann', 'Bob', 'Cat']);
+});
+
+test('Pigeon in charge: it takes exactly one turn, and the player cannot interfere', () => {
+  const did = new Set();
+  for (let seed = 0; seed < 30; seed++) {
+    const m = game({ seed }), p = force(m, 'pigeon'); until(m, 'turn');
+    const q = m.active; assert.notEqual(q, p); assert.ok(m.view().pigeon);
+    assert.equal(act(m, 'press'), false); assert.equal(act(m, 'pass'), false);
+    m.tick(m.t.pigeonAt);
+    const [h] = m.history.slice(-1); assert.equal(h.p, q.id); did.add(h.kind);
+    m.runEvents = function () { this.startEvents(this.active, ['payday']); }; // not another pigeon, please
+    until(m, 'turn'); assert.equal(m.view().pigeon, false);
+  }
+  assert.deepEqual([...did].sort(), ['pass', 'press']);
+  const m = game(); force(m, 'pigeon', 'hotseat'); until(m, 'turn'); m.tick(m.t.pigeonAt);
+  assert.equal(m.phase, 'pressed', 'even a pigeon has to press at five lamps');
+});
+
+test('Custard pie: you cannot see the pot on your next turn, everybody else can', () => {
+  const m = game({ n: 3 }), p = force(m, 'pie'), o = m.players.find((q) => q !== p);
+  until(m, 'turn'); while (m.active !== p) { act(m, 'pass'); until(m, 'turn'); }
+  assert.equal(m.view(p.id).pot, null); assert.equal(m.view(p.id).heat, null);
+  assert.equal(m.view(o.id).pot, m.pot);
+  assert.ok(act(m, 'pass')); assert.equal(p.pied, 0);
+});
+
+test('The sneeze: up to five of your coins land on other people', () => {
+  for (const [have, left] of [[10, 6], [2, 0], [0, 0]]) {
+    const m = game(); m.active.coins = have;
+    const p = force(m, 'sneeze'); next(m);
+    assert.equal(p.coins, have === 0 ? 0 : left);
+    assert.equal(coinsOf(m).reduce((a, b) => a + b), 30 + have + 1);
+  }
+});
+
+test('Chicken: pays for feed and only says bok for two turns', () => {
+  const m = game({ n: 3 }), p = force(m, 'chicken');
+  assert.equal(p.coins, 9);
+  let turns = 0;
+  while (p.chicken) { until(m, 'turn'); if (m.active === p) turns++; m.heat = 0; act(m, 'pass'); }
+  assert.equal(turns, 2);
+  assert.match(bok('Trust me, Bob. DO NOT!'), /^B(ok|uk|agawk) \w+, B\w+\. [A-Z]+ [A-Z]+!$/);
+  assert.equal(bok('...'), 'Bok.');
+});
+
+test('Hot potato: only the holder can throw it, and whoever has it at the end pays', () => {
+  const m = game(), p = force(m, 'potato'), e = ev(m, 'potato');
+  const [a, b] = m.players.filter((q) => q !== p);
+  assert.equal(act(m, 'toss', { to: a.id }, p), false, 'still landing');
+  m.tick(e.data.liveAt + 1);
+  assert.equal(act(m, 'toss', { to: a.id }, b), false);
+  assert.ok(act(m, 'toss', { to: a.id }, p)); assert.equal(e.data.by, a.id);
+  assert.equal(act(m, 'toss', { to: b.id }, a), false, 'you have to feel it first');
+  m.tick(m.now + 501); assert.ok(act(m, 'toss', { to: a.id }, a), 'to yourself means to anyone'); assert.notEqual(e.data.by, a.id);
+  assert.equal(JSON.stringify(m.view(a.id)).includes('dueAt":' + e.dueAt), false, 'the fuse is a secret');
+  const last = m.player(e.data.by), had = last.coins; m.tick(e.dueAt);
+  assert.equal(last.coins, had - 5); assert.ok(e.data.boom);
+  assert.equal(act(m, 'toss', {}, last), false);
+  next(m); assert.equal(m.phase, 'turn');
+});
+
+test('Hot potato: an umbrella saves the holder, and it stays out of the basement', () => {
+  const m = game(), p = force(m, 'potato'); p.umbrella = true; m.tick(ev(m, 'potato').dueAt);
+  assert.deepEqual([p.coins, p.umbrella], [11, false]);
+  const m2 = game(), q = force(m2, 'potato', 'trapdoor'); m2.tick(m2.now + 100);
+  assert.notEqual(ev(m2, 'potato').data.by, q.id);
+});
+
+test('Falling cow: one person loses four, when it lands', () => {
+  const m = game(); force(m, 'cow'); const q = m.player(ev(m, 'cow').data.hit), had = q.coins;
+  assert.equal(coinsOf(m).reduce((a, b) => a + b), 41);
+  next(m); assert.equal(q.coins, had - 4); assert.equal(coinsOf(m).reduce((a, b) => a + b), 37);
+});
+
+test('Coin soup: equal bowls, and the crumbs go in the pot', () => {
+  const m = game(); m.players.forEach((q, i) => { q.coins = i * 7; });
+  const total = coinsOf(m).reduce((a, b) => a + b) + 1; force(m, 'soup'); m.tick(ev(m, 'soup').data.serveAt);
+  assert.ok(coinsOf(m).every((c) => c === Math.floor(total / 4)));
+  assert.equal(m.pot, 1 + total % 4);
+});
+
+test('Black hole: eats three from everyone and gives the lot to one person', () => {
+  const m = game(); m.players.find((q) => q !== m.active).coins = 1;
+  const p = force(m, 'blackhole'); assert.equal(p.coins, 8);
+  const before = coinsOf(m), e = ev(m, 'blackhole'); assert.equal(e.data.ate, 10); assert.equal(e.data.to, undefined);
+  next(m);
+  const up = m.players.filter((q, i) => q.coins !== before[i]); assert.equal(up.length, 1); assert.equal(up[0].id, e.data.to);
+  assert.equal(coinsOf(m).reduce((a, b) => a + b), 32);
+});
+
 test('every ordered pair of events works together at 3 to 6 players, rich or broke', () => {
   for (const a of EVENT_IDS) for (const b of EVENT_IDS) {
     if (a === b) continue;
     for (const n of [3, 4, 5, 6]) for (const coins of [0, 9]) {
       const m = game({ n, coins, seed: n + coins }), p = force(m, a, b), tag = `${a}+${b} n=${n} coins=${coins}`;
       m.tick(m.now + 2300);
-      for (const q of m.players) { grab(m, q, 'cake'); grab(m, q, 'ducks'); grab(m, q, 'gravity', 0); act(m, 'speak', {}, q); }
+      for (const q of m.players) { grab(m, q, 'cake'); grab(m, q, 'ducks'); grab(m, q, 'gravity', 0); grab(m, q, 'disco'); act(m, 'speak', {}, q); act(m, 'toss', {}, q); }
       next(m); until(m, 'turn');
       assert.ok(!m.active.missing, tag);
       assert.deepEqual(m.bySeat().map((q) => q.seat), [...Array(n).keys()], tag);

@@ -224,7 +224,8 @@ export class Puppet {
     H.rotation.y += (c(yaw * 0.6, -0.9, 0.9) - H.rotation.y) * hk;
     H.rotation.x += (c(-pitch * 0.4, -0.4, 0.42) - H.rotation.x) * hk;
     H.rotation.z += (Math.sin(t * 0.6) * 0.04 - H.rotation.z) * hk;
-    H.position.y = HEAD_Y + Math.sin(t * 1.7) * 0.008 + (voice > 0.06 ? Math.abs(Math.sin(t * 9)) * 0.025 : 0);
+    H.scale.setScalar(this.headScale ?? 1);
+    H.position.y = HEAD_Y + ((this.headScale ?? 1) - 1) * 0.33 + Math.sin(t * 1.7) * 0.008 + (voice > 0.06 ? Math.abs(Math.sin(t * 9)) * 0.025 : 0);
     this.body.scale.set(1 + Math.sin(t * 1.7) * 0.006, 1, 1 + Math.sin(t * 1.7) * 0.006);
     if (this.first) return;
     const ey = c(yaw - H.rotation.y, -0.62, 0.62), ep = c(-pitch - H.rotation.x, -0.5, 0.55);

@@ -47,7 +47,13 @@ const send = (m) => link?.send(m);
 const act = (a) => send({ k: 'act', a });
 const who = (id) => state?.players.find((p) => p.id === id) ?? room?.seats.find((p) => p.id === id);
 const nameOf = (id) => (id === me ? 'You' : who(id)?.name ?? 'Someone');
-const myTurn = () => state?.phase === 'turn' && state.turn === me;
+const myTurn = () => state?.phase === 'turn' && state.turn === me && !state.pigeon;
+/** An event that wants your hands: one of these is on and you can still take part. */
+const busy = (id) => { const e = state?.phase === 'event' && state.events.find((x) => x.id === id && !x.blocked); return e && !self()?.missing ? e : null; };
+const dancing = () => { const e = busy('disco'); return e && state.now >= e.data.openAt && state.now < e.data.closeAt ? e : null; };
+const holding = () => { const e = busy('potato'); return e && !e.data.boom && e.data.by === me ? e : null; };
+const dance = () => { if (dancing()) act({ t: 'grab', what: 'disco' }); };
+const toss = (to) => { if (holding()) act({ t: 'toss', to }); };
 const self = () => state?.players.find((p) => p.id === me);
 
 // ---------------------------------------------------------------- title
@@ -298,13 +304,21 @@ function gotFx(list) {
       case 'kept': if (f.to === me) toast(`${nameOf(f.from)} paid up. Suspicious.`); break;
       case 'move': if (f.why === 'gift' && f.to === me) toast(`${nameOf(f.from)} slipped you ${plural(f.n)}.`); if (f.why === 'gift' && f.from === me) coach?.seen.add('gift'); break;
       case 'offer': if (f.from === me) coach?.seen.add('offer'); break;
-      case 'fake': toast(f.p === me ? 'That was the fake one.' : `${nameOf(f.p)} pressed the fake one.`); break;
-      case 'press': if (f.forced) toast(f.p === me ? 'You waited too long. The button chose you.' : `${nameOf(f.p)} froze. The button chose them.`); break;
+      case 'fake': toast(f.pigeon ? 'The pigeon pressed the fake one.' : f.p === me ? 'That was the fake one.' : `${nameOf(f.p)} pressed the fake one.`); break;
+      case 'press': if (f.forced && !f.pigeon) toast(f.p === me ? 'You waited too long. The button chose you.' : `${nameOf(f.p)} froze. The button chose them.`); break;
       case 'pass': if (f.timedOut) toast(f.p === me ? 'Out of time. You paid for that pass.' : `${nameOf(f.p)} ran out of time.`); break;
       case 'bite': toast(f.p === me ? 'The goose heard you.' : `The goose heard ${nameOf(f.p)}.`); break;
       case 'gooseBroke': toast(`${f.p === me ? 'You have' : `${nameOf(f.p)} has`} nothing worth stealing. The goose is disgusted.`); break;
       case 'climb': toast(f.p === me ? 'You climb back up. Nobody asks.' : `${nameOf(f.p)} is back from the basement.`); break;
       case 'umbrella': toast(f.p === me ? 'Your umbrella took that one.' : `${nameOf(f.p)} had an umbrella.`); break;
+      case 'peck': toast(f.press ? `The pigeon pressed it for ${f.p === me ? 'you' : nameOf(f.p)}.` : 'The pigeon passes. Nobody knows why.'); break;
+      case 'danceWin': toast(!f.won.length ? 'Nobody danced. The ball is hurt.' : f.won.includes(me) ? 'You danced the most. It showed.' : `${f.won.map(nameOf).join(' and ')} danced the most.`, 3200); break;
+      case 'toastPop': { const n = state?.events.find((e) => e.id === 'toast')?.data.slices?.[me]; if (n !== undefined) toast(n ? `Your toast had ${plural(n)} on it.` : 'Your toast is just toast.'); break; }
+      case 'boom': toast(f.p === me ? 'The potato has gone off. So have your coins.' : `The potato went off on ${nameOf(f.p)}.`); break;
+      case 'cowLand': toast(f.p === me ? 'You have been hit by a cow.' : `${nameOf(f.p)} has been hit by a cow.`); break;
+      case 'soupServed': toast(`Soup is served: ${plural(f.each)} each.`); break;
+      case 'burp': toast(f.p === me ? `The black hole burped ${plural(f.n)} at you.` : `The black hole burped ${plural(f.n)} at ${nameOf(f.p)}.`); break;
+      case 'cured': if (f.p === me) toast(f.what === 'pied' ? 'You have found your eyes again.' : 'You are no longer a chicken.'); break;
       case 'event': if (f.id === 'snitch') setTimeout(readDare, 1600); break;
       case 'react': if (role !== 'viewer') cheer(f.e); break;
     }
@@ -351,6 +365,11 @@ function drawHud() {
     if (s.lap.lights) chips.push('Lights out');
     if (s.lap.twobuttons) chips.push('One button is fake');
     if (s.goose && s.phase !== 'event') chips.push(`Goose about: do not speak (${s.goose.has} of ${s.goose.max})`);
+    if (s.lap.kevin) chips.push('Everybody is Kevin');
+    if (s.lap.horse) chips.push('There is a horse');
+    if (s.pigeonNext) chips.push('The pigeon has the next turn');
+    if (my?.pied) chips.push('Custard in your eyes');
+    if (my?.chicken) chips.push('You are a chicken. Bok');
     if (my?.umbrella) chips.push('You have an umbrella');
     if (my?.missing) chips.push('You are in the basement');
     if (s.audience && s.phase === 'turn' && role !== 'viewer') chips.push('The audience is choosing what it does');
@@ -388,8 +407,13 @@ function drawHud() {
   $('.bl', hud).hidden = role !== 'player' || s.phase === 'over';
 }
 function choiceHtml(s, my, turn, dark) {
+  if (s.pigeon) return '<div class="chip">The pigeon is thinking about it</div>';
   if (role !== 'player' || !my) return s.phase === 'turn' && role !== 'viewer' ? `<div class="chip">${esc(turn.name)} is deciding${s.pot ? `. ${plural(s.pot)} in the pot` : ''}</div>` : '';
   if (s.phase === 'event' || s.phase === 'pressed') {
+    // These buttons work on the way down, because the state changes many times a second.
+    const disco = busy('disco'), hot = busy('potato');
+    if (disco && !disco.data.won) return `<button class="red" data-fast="dance">Dance!<small>${touch ? 'Tap' : 'Click'} as fast as you can</small></button>`;
+    if (hot && !hot.data.boom) return holding() ? `<button class="red" data-fast="toss">Throw it!<small>Or choose who gets it</small></button>` : `<div class="chip">${esc(nameOf(hot.data.by))} ${hot.data.by === me ? 'have' : 'has'} the potato</div>`;
     const e = s.events.find((x) => ['cake', 'ducks', 'gravity'].includes(x.id) && !x.blocked);
     if (!e || e.data.by || my.missing) return '';
     return `<div class="chip">${{ cake: 'Grab the cake!', ducks: 'Find the pink duck and grab it!', gravity: touch ? 'Swipe through the coins to catch them!' : 'Sweep your hand through the coins!' }[e.id]}</div>`;
@@ -408,18 +432,37 @@ function choiceHtml(s, my, turn, dark) {
   return press + pass;
 }
 
+/** Custard on the inside of your own eyes. It arrives with the pie, not with the news. */
+const custard = document.createElement('div');
+custard.id = 'custard'; custard.hidden = true; custard.setAttribute('aria-hidden', 'true');
+custard.innerHTML = `<svg viewBox="0 0 160 100" preserveAspectRatio="none">${['#e9b94f', '#ffe39a', '#fff4cf'].map((c, l) => `<g fill="${c}">${Array.from({ length: 26 }, (_, i) => {
+  const a = i * 2.4 + l * 0.3, r = Math.sqrt((i + 0.6) / 26), x = 80 + Math.cos(a) * r * 82, y = 46 + Math.sin(a) * r * 52, w = [15, 12.5, 5][l] * (0.75 + ((i * 7) % 5) * 0.12);
+  return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${w.toFixed(1)}" ry="${(w * 0.8).toFixed(1)}"/>${i % 4 || l === 2 ? '' : `<rect x="${(x - 3).toFixed(1)}" y="${y.toFixed(1)}" width="6" height="${20 + (i % 3) * 7}" rx="3"/>`}`;
+}).join('')}</g>`).join('')}</svg>`;
+document.body.append(custard);
+function drawCustard() {
+  const e = state?.events.find((x) => x.id === 'pie' && x.p === me);
+  const on = view === 'play' && role === 'player' && !!self()?.pied && !(e && state.now - e.at < 1150);
+  if (custard.hidden === on) custard.hidden = !on;
+  // Wiped back to the edges while you wait. It slides down again when it is your go.
+  if (on) custard.classList.toggle('thin', !e && !(state.phase === 'turn' && state.turn === me));
+}
+
 /** Things that change every frame: the clock, name tags and bubbles. */
 let clockText = null;
 function drawClock() {
   const s = state, left = Math.max(0, Math.ceil((s.phaseEnds - s.now) / 1000));
   let t = '', mine = false;
-  if (s.phase === 'turn') { mine = myTurn(); t = coach ? (mine ? 'Your turn' : `${who(s.turn).name}'s turn`) : mine ? `Your turn: ${plural(left, 'second')}` : `${who(s.turn).name}: ${plural(left, 'second')}`; } else if (s.phase === 'pressed') t = 'Uh oh';
+  if (s.pigeon) t = 'Pigeon\'s turn';
+  else if (s.phase === 'turn') { mine = myTurn(); t = coach ? (mine ? 'Your turn' : `${who(s.turn).name}'s turn`) : mine ? `Your turn: ${plural(left, 'second')}` : `${who(s.turn).name}: ${plural(left, 'second')}`; } else if (s.phase === 'pressed') t = 'Uh oh';
   else if (s.phase === 'event' && s.events.some((e) => ['cake', 'ducks', 'gravity'].includes(e.id))) t = plural(left, 'second');
+  else if (dancing()) { const e = dancing(); t = `${plural(Math.ceil((e.data.closeAt - s.now) / 1000), 'second')}, ${plural(e.data.moves[me] ?? 0, 'move')}`; }
   if (t !== clockText) { clockText = t; const c = $('.clock', hud); if (c) { c.textContent = t; c.hidden = !t; c.classList.toggle('mine', mine); } }
 }
 const tagEls = new Map();
 function drawTags() {
   const list = view === 'play' && state ? state.players : view === 'lobby' && room ? room.seats : [];
+  const moves = view === 'play' && state?.events.find((e) => e.id === 'disco')?.data.moves;
   const now = performance.now(), dark = !!state?.lap.lights, showing = resultsStep < 0;
   const ban = view === 'play' && $('.ev,.coach', hud)?.getBoundingClientRect();
   for (const [id, el] of tagEls) if (!list.some((p) => p.id === id)) { el.remove(); tagEls.delete(id); }
@@ -434,7 +477,7 @@ function drawTags() {
     let y = Math.max(talk ? 120 : 84, h.y);
     if (ban && talk && x > ban.left - edge && x < ban.right + edge) y = Math.max(y, ban.bottom + 74); // never behind the headline
     el.style.transform = `translate(${x.toFixed(1)}px,${(isMe ? innerHeight * 0.72 : y).toFixed(1)}px)`;
-    const n = $('.n', el), txt = `${esc(p.name)}${p.coins !== undefined && !dark ? ` <span class="coin"></span> ${p.coins}` : ''}<i class="v"></i>`;
+    const n = $('.n', el), txt = `${esc(p.name)}${moves ? ` ${plural(moves[p.id] ?? 0, 'move')}` : p.coins !== undefined && !dark ? ` <span class="coin"></span> ${p.coins}` : ''}<i class="v"></i>`;
     n.hidden = isMe || !showing || (view === 'play' && dark); put(n, txt);
     el.classList.toggle('turn', state?.phase === 'turn' && state.turn === p.id);
     el.classList.toggle('live', (levels[p.id] ?? 0) > 0.15);
@@ -662,14 +705,16 @@ function clickStage(px, py) {
   moveTo(px, py);
   if (view !== 'play' || role !== 'player' || !state) return;
   if (dealWith) return closeDeal();
+  if (dancing()) return dance();
   const h = stage.pick(ptr.x, ptr.y);
+  if (holding()) return toss(h?.type === 'puppet' ? h.pid : undefined);
   if (!h) return;
   if (h.type === 'button') { if (myTurn()) { if (self()?.tiny && !state.lifted) toast('Too small to reach. Ask for a lift.'); else press(h.i); } else if (state.phase === 'turn') toast('Not your turn. Restrain yourself.', 1400); }
   if (h.type === 'cake') act({ t: 'grab', what: 'cake' });
   if (h.type === 'pinkduck') act({ t: 'grab', what: 'ducks' });
   if (h.type === 'duck') { stage.fx([{ k: 'squeak', i: h.i }]); audio?.sfx('squeak', { pan: ptr.x }); }
   if (h.type === 'coin') act({ t: 'grab', what: 'gravity', i: h.i });
-  if (h.type === 'puppet' && !state.events.some((e) => ['cake', 'ducks', 'gravity'].includes(e.id))) openDeal(h.pid, px, py);
+  if (h.type === 'puppet' && !state.events.some((e) => ['cake', 'ducks', 'gravity', 'disco', 'potato'].includes(e.id))) openDeal(h.pid, px, py);
 }
 canvas.addEventListener('pointermove', (e) => { moveTo(e.clientX, e.clientY); ptr.used = false; sweep(); });
 canvas.addEventListener('pointerdown', (e) => { if (e.button) return; audio?.unlock(); canvas.setPointerCapture?.(e.pointerId); moveTo(e.clientX, e.clientY); clickStage(e.clientX, e.clientY); });
@@ -683,11 +728,14 @@ function sweep() {
   if (h?.type === 'coin') { lastCatch = n; act({ t: 'grab', what: 'gravity', i: h.i }); }
 }
 
+const FAST = { dance, toss: () => toss() };
+document.addEventListener('pointerdown', (e) => { const b = e.target.closest?.('[data-fast]'); if (b) { audio?.unlock(); FAST[b.dataset.fast](); } });
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
   audio?.unlock();
   const d = b.dataset;
+  if (d.fast) { if (!e.detail) FAST[d.fast](); return; } // keyboards and screen readers
   if (d.do || d.size || d.say) audio?.sfx('click');
   if (d.copy) { copy(d.copy); return; }
   if (d.size) return send({ k: 'setup', size: +d.size });
@@ -815,7 +863,7 @@ function frame(dt, real) {
   } else cursor.hidden = true;
   stage.frame(dt);
   if (view === 'play' && state) { drawClock(); if (!paused) audio?.clock(state); }
-  drawTags();
+  drawTags(); drawCustard();
   // Drop to a lighter picture once if this machine is clearly struggling.
   if (view === 'play' && !document.hidden && !paused) {
     slow = real > 0.045 ? slow + real : Math.max(0, slow - real * 2);

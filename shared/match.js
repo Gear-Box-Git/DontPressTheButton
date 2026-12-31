@@ -19,7 +19,7 @@ export class Match {
     this.out = [];
     this.players = players.map((p, i) => ({
       id: p.id, name: p.name, char: p.char, bot: !!p.bot, seat: i,
-      coins: config.coins.start, lost: 0, umbrella: false, missing: 0, tiny: 0, snitched: false,
+      coins: config.coins.start, lost: 0, umbrella: false, missing: 0, tiny: 0, pied: 0, chicken: 0, snitched: false,
       dare: null, presses: 0, passes: 0,
     }));
     this.heat = 0;
@@ -28,7 +28,8 @@ export class Match {
     const { from, to } = config.death;
     this.deathPress = from + Math.floor(rng() * (to - from + 1));
     this.killer = null;
-    this.lap = { lights: 0, twobuttons: 0 };
+    this.lap = { lights: 0, twobuttons: 0, horse: 0, kevin: 0, upside: 0, bighead: 0 };
+    this.pigeon = false; // waiting for the next turn
     this.water = 0;
     this.goose = null;
     this.twice = false;
@@ -48,6 +49,9 @@ export class Match {
   // ---- lookups
   player(id) { return this.players.find((p) => p.id === id); }
   bySeat() { return [...this.players].sort((a, b) => a.seat - b.seat); }
+  /** What the table calls somebody at the moment. */
+  nameOf(p) { return this.lap.kevin > 0 ? 'Kevin' : p.name; }
+  pick(list) { return list[Math.floor(this.rng() * list.length)]; }
   get active() { return this.players[this.turn]; }
   get mustPress() { return this.heat >= this.lamps || this.water > 0; }
   get buttons() { return this.lap.twobuttons > 0 ? 2 : 1; }
@@ -118,7 +122,12 @@ export class Match {
     this.current = [];
     this.vote = this.audience ? { options: this.drawTwo(), votes: {} } : null;
     this.setPhase('turn', this.c.turn.seconds);
-    this.emit('turn', { p: p.id, must: this.mustPress, hot });
+    if (this.pigeon) {
+      this.pigeon = false;
+      const [lo, hi] = this.c.events.pigeon.decides;
+      this.t.pigeonAt = this.now + sec(this.c.turn.seconds * (lo + this.rng() * (hi - lo)));
+    }
+    this.emit('turn', { p: p.id, must: this.mustPress, hot, pigeon: !!this.t.pigeonAt });
   }
 
   nextTurn() {
@@ -152,6 +161,7 @@ export class Match {
     this.dareHook('turn', info);
     if (p.tiny && --p.tiny === 0) this.emit('regrow', { p: p.id });
     if (kind === 'press' && p.tiny) { p.tiny = 0; this.emit('regrow', { p: p.id }); }
+    for (const k of ['pied', 'chicken']) if (p[k] && --p[k] === 0) this.emit('cured', { p: p.id, what: k });
     for (const k of Object.keys(this.lap)) {
       if (this.lap[k] > 0 && --this.lap[k] === 0) this.emit('lapEnd', { what: k });
     }
@@ -174,12 +184,21 @@ export class Match {
     this.setPhase('gap', this.c.turn.gapSeconds);
   }
 
-  press(p, button, forced = false) {
+  /** The pigeon has walked about, and now it has made a decision. */
+  peck() {
+    const press = this.mustPress || this.rng() < this.c.events.pigeon.pressChance;
+    this.t.pigeonAt = 0;
+    this.emit('peck', { p: this.active.id, press });
+    if (press) this.press(this.active, Math.floor(this.rng() * this.buttons), true, true);
+    else this.pass(this.active, false);
+  }
+
+  press(p, button, forced = false, pigeon = false) {
     if (this.buttons > 1 && button !== this.t.real) {
       const n = this.lose(p, this.c.events.twobuttons.fakeCost, 'fake');
       this.endTurn('fake');
       this.pot += n;
-      this.emit('fake', { p: p.id, button });
+      this.emit('fake', { p: p.id, button, pigeon });
       this.setPhase('gap', 2.6);
       return;
     }
@@ -187,7 +206,7 @@ export class Match {
     this.endTurn('press', { forced });
     this.presses++;
     p.presses++;
-    this.emit('press', { p: p.id, button, forced, heat, pot, count: this.presses });
+    this.emit('press', { p: p.id, button, forced, pigeon, heat, pot, count: this.presses });
     this.gain(p, pot, 'pot');
     this.pressHeat = heat;
     this.pot = this.c.coins.potStart;
@@ -261,6 +280,7 @@ export class Match {
       } else {
         const s = def.run(this, p, e) ?? cfg.seconds;
         e.until = this.now + sec(s) + (e.data.openAt ? e.data.openAt - this.now : 0);
+        if (e.dueAt) e.until = Math.max(e.until, e.dueAt + 500); // however the config is set, the second half happens
       }
       ends = Math.max(ends, e.until);
       this.current.push(e);
@@ -269,6 +289,25 @@ export class Match {
     this.phaseAt = this.now;
     this.phaseEnds = ends;
     this.dirty = true;
+  }
+
+  /** Finish an event `seconds` from now, whatever was planned. */
+  endEvent(e, seconds) {
+    e.until = this.now + sec(seconds);
+    this.phaseEnds = Math.max(this.now + 500, ...this.current.map((x) => x.until));
+    this.dirty = true;
+  }
+  /** Throw the hot potato to somebody, or to anybody if `to` makes no sense. */
+  toss(p, to) {
+    const e = this.current.find((x) => x.id === 'potato' && !x.blocked), d = e?.data;
+    if (!d || d.boom || d.by !== p.id || this.now < d.liveAt || (d.from && this.now < d.tossedAt + sec(e.cfg.holdSeconds))) return false;
+    const others = this.players.filter((q) => q !== p && !q.missing);
+    if (!others.length) return false;
+    const q = others.find((x) => x.id === to) ?? this.pick(others);
+    Object.assign(d, { from: p.id, by: q.id, tossedAt: this.now, tosses: d.tosses + 1 });
+    this.emit('toss', { p: p.id, to: q.id });
+    this.dirty = true;
+    return true;
   }
 
   grab(p, what, i) {
@@ -282,6 +321,16 @@ export class Match {
       this.dareHook('grab', what, p);
       e.until = this.now + sec(2.5);
       this.phaseEnds = Math.max(this.now + 500, ...this.current.map((x) => x.until));
+      return true;
+    }
+    if (what === 'disco') {
+      if (this.now >= e.data.closeAt) return false;
+      const w = (e.taps[p.id] ||= []);
+      while (w.length && w[0] < this.now - 1000) w.shift();
+      if (w.length >= e.cfg.maxMovesPerSecond) return false;
+      w.push(this.now);
+      e.data.moves[p.id]++;
+      this.dirty = true;
       return true;
     }
     if (what === 'gravity') {
@@ -322,7 +371,7 @@ export class Match {
   act(id, a) {
     const p = this.player(id);
     if (!p || !a || this.phase === 'over' || this.phase === 'dying') return false;
-    const mine = this.phase === 'turn' && this.active === p;
+    const mine = this.phase === 'turn' && this.active === p && !this.t.pigeonAt; // hands off, the pigeon has it
     switch (a.t) {
       case 'press':
         if (!mine || (p.tiny && !this.t.lifted)) return false;
@@ -333,12 +382,13 @@ export class Match {
         this.pass(p, false);
         return true;
       case 'lift':
-        if (this.phase !== 'turn' || mine || !this.active.tiny || this.t.lifted || p.missing || p.tiny) return false;
+        if (this.phase !== 'turn' || this.active === p || this.t.pigeonAt || !this.active.tiny || this.t.lifted || p.missing || p.tiny) return false;
         this.t.lifted = p.id;
         this.emit('lift', { p: this.active.id, by: p.id });
         this.dirty = true;
         return true;
       case 'grab': return this.grab(p, a.what, a.i);
+      case 'toss': return this.toss(p, a.to);
       case 'speak': return this.spoke(p);
       case 'give': {
         const to = this.player(a.to), n = int(a.n);
@@ -394,6 +444,17 @@ export class Match {
     for (const o of this.offers) if (o.status === 'due' && now >= o.dueAt) this.settle(o, false);
     this.offers = this.offers.filter((o) => o.status === 'open' || o.status === 'due');
     if (this.goose && now >= this.goose.until) { this.emit('gooseLeaves', { has: this.goose.has }); this.goose = null; this.dirty = true; }
+    for (const e of this.current) {
+      if (e.id === 'potato' && e.dueAt && this.player(e.data.by).missing) { // it does not go down the trapdoor with you
+        const up = this.players.filter((q) => !q.missing);
+        if (up.length) { Object.assign(e.data, { from: e.data.by, by: this.pick(up).id, tossedAt: now }); this.emit('toss', { p: e.data.from, to: e.data.by }); this.dirty = true; }
+      }
+      if (!e.dueAt || now < e.dueAt) continue;
+      e.dueAt = 0;
+      EVENTS[e.id].due(this, this.player(e.p), e);
+      this.dirty = true;
+    }
+    if (this.phase === 'turn' && this.t.pigeonAt && now >= this.t.pigeonAt) return this.peck();
     if (now < this.phaseEnds) return;
     switch (this.phase) {
       case 'intro': return this.startTurn(this.active);
@@ -420,6 +481,8 @@ export class Match {
     this.killer = p.id;
     this.goose = null;
     this.water = 0;
+    this.pigeon = false;
+    for (const q of this.players) q.pied = q.chicken = 0;
     for (const k of Object.keys(this.lap)) this.lap[k] = 0;
     for (const o of this.offers) if (o.status === 'due') this.settle(o, false);
     this.offers = [];
@@ -458,15 +521,16 @@ export class Match {
       danger: this.presses + 1 >= this.c.death.from,
       potIfPass: this.pot + this.c.coins.perPass, perPass: this.c.coins.perPass,
       hot: !!this.t?.hot, lifted: this.t?.lifted ?? null,
+      pigeon: this.phase === 'turn' && !!this.t?.pigeonAt, pigeonNext: this.pigeon,
       goose: this.goose && { ...this.goose, max: this.c.events.goose.coins },
       events: this.current.map(({ id: k, p, at, until, data, blocked, cfg }) => ({
         id: k, p, at, until, data, blocked: !!blocked, name: EVENTS[k].name, tier: EVENTS[k].tier,
-        text: EVENTS[k].text(this.player(p).name, cfg),
+        text: EVENTS[k].text(this.nameOf(this.player(p)), cfg),
       })),
       offers: this.offers.map(({ id: o, from, to, n, ask, status, dueAt }) => ({ id: o, from, to, n, ask, status, dueAt })),
       players: this.players.map((p) => ({
-        id: p.id, name: p.name, char: p.char, bot: p.bot, seat: p.seat, coins: p.coins,
-        umbrella: p.umbrella, missing: p.missing, tiny: p.tiny, presses: p.presses,
+        id: p.id, name: this.nameOf(p), char: p.char, bot: p.bot, seat: p.seat, coins: p.coins,
+        umbrella: p.umbrella, missing: p.missing, tiny: p.tiny, pied: p.pied, chicken: p.chicken, presses: p.presses,
         dare: p.snitched ? p.dare.text : null,
       })),
       result: this.result ?? null,
@@ -474,6 +538,7 @@ export class Match {
     };
     if (dark) v.pot = v.heat = v.potIfPass = null; // you only see eyes
     const me = id && this.player(id);
+    if (me?.pied && this.phase === 'turn' && this.active === me) v.pot = v.heat = v.potIfPass = null; // custard
     if (me) v.me = { id, dare: me.dare.text, dareState: me.dare.s.failed ? 'failed' : me.dare.s.done ? 'done' : 'open' };
     if (viewer && this.vote) {
       v.vote = { options: this.vote.options.map((k) => ({ id: k, name: EVENTS[k].name, tier: EVENTS[k].tier })), tally: this.tally(), open: this.phase === 'turn' };

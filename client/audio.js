@@ -123,6 +123,11 @@ const trombone = (i, out, t, notes = [58, 57, 56, 55], g = 0.15) => notes.forEac
 const claps = (i, out, t, n = 16, s = 1.1, g = 0.1) => { for (let k = 0; k < n; k++) i.noise(out, t + Math.random() * s, { d: 0.035, g: g * rand(0.5, 1), f: rand(1000, 2100), q: 1.3 }); };
 const thunder = (i, out, t, g = 0.4) => { i.noise(out, t, { d: 1.5, a: 0.02, g, type: 'lowpass', f: 600, f2: 60 }); i.tone(out, t, { f: 60, f2: 32, d: 1.2, g }); };
 
+const coo = (i, out, t, g = 0.16) => [0, 0.2, 0.62].forEach((d, n) => i.tone(out, t + d, { f: n === 1 ? 420 : 330, f2: n === 1 ? 470 : 310, d: n === 1 ? 0.36 : 0.16, a: 0.04, g, vib: 0.07, vibRate: 26 }));
+const moo = (i, out, t, d = 1.2, g = 0.2) => { i.tone(out, t, { f: 130, f2: 175, d: d * 0.4, a: 0.1, g, type: 'sawtooth', lp: 700 }); i.tone(out, t + d * 0.35, { f: 178, f2: 118, d: d * 0.7, a: 0.08, g, type: 'sawtooth', lp: 900, vib: 0.02 }); };
+const neigh = (i, out, t, g = 0.15) => { i.tone(out, t, { f: 1150, f2: 420, d: 1, a: 0.05, g, type: 'sawtooth', lp: 2400, vib: 0.13, vibRate: 13 }); i.noise(out, t + 1.1, { d: 0.35, a: 0.05, g: g * 1.2, f: 260, q: 1.5 }); };
+const cluck = (i, out, t, g = 0.14) => { for (let n = 0; n < 3; n++) i.tone(out, t + n * 0.16, { f: 520, f2: 380, d: 0.06, g, type: 'square', lp: 1800 }); i.tone(out, t + 0.5, { f: 560, f2: 1150, d: 0.32, g, type: 'square', lp: 2300, vib: 0.05, vibRate: 20 }); };
+
 const SFX = {
   // interface
   click: (i, o, t) => { i.tone(o, t, { f: 620, f2: 820, d: 0.05, g: 0.12, type: 'triangle' }); },
@@ -196,6 +201,17 @@ const SFX = {
   creak: (i, o, t) => { for (let n = 0; n < 9; n++) i.tone(o, t + n * 0.07 + Math.random() * 0.02, { f: 210 + n * 12, d: 0.04, g: 0.08, type: 'sawtooth', lp: 900 }); },
   clockChime: (i, o, t) => { [64, 60, 62, 55].forEach((m, n) => { i.vibes(o, t + n * 0.4, m, 1.6, 0.11); }); },
   glitch: (i, o, t) => { for (let n = 0; n < 8; n++) i.tone(o, t + n * 0.045, { f: rand(90, 1800), d: 0.035, g: 0.1, type: 'square', lp: 3000 }); },
+  // things that happen part way through an event
+  toastPop: (i, o, t) => { i.noise(o, t, { d: 0.05, g: 0.4, f: 1700, q: 2 }); i.vibes(o, t + 0.02, 91, 0.9, 0.15); boing(i, o, t, 220, 0.18); for (let n = 0; n < 5; n++) coin(i, o, t + 0.5 + n * 0.09, 0.06); },
+  danceWin: (i, o, t) => { [67, 71, 74, 79].forEach((m, n) => i.brass(o, t + n * 0.1, m, n === 3 ? 0.6 : 0.09, 0.1)); claps(i, o, t + 0.3, 20, 1.2, 0.08); },
+  achoo: (i, o, t) => { i.noise(o, t, { d: 0.75, a: 0.01, g: 0.6, type: 'lowpass', f: 5200, f2: 500 }); i.tone(o, t, { f: 620, f2: 180, d: 0.3, g: 0.22, type: 'sawtooth', lp: 1700 }); for (let n = 0; n < 5; n++) coin(i, o, t + 0.25 + n * 0.08, 0.06, rand(0.8, 1.1)); },
+  toss: (i, o, t) => { i.noise(o, t, { d: 0.2, a: 0.04, g: 0.2, f: 700, f2: 2200, q: 2 }); squeak(i, o, t + 0.02, 700, 0.1); },
+  boom: (i, o, t) => { thunder(i, o, t, 0.6); i.kick(o, t, 0.8); i.noise(o, t, { d: 0.3, g: 0.5, type: 'lowpass', f: 4000, f2: 300 }); splash(i, o, t + 0.3, 0.12); SFX.coinLost(i, o, t + 0.5); },
+  cowLand: (i, o, t) => { i.kick(o, t, 0.9); i.noise(o, t, { d: 0.35, g: 0.5, type: 'lowpass', f: 900, f2: 90 }); moo(i, o, t + 0.7, 1.3); SFX.coinLost(i, o, t + 0.25); },
+  soupServed: (i, o, t) => { i.vibes(o, t, 84, 1.2, 0.18); i.tone(o, t + 0.25, { f: 260, f2: 900, d: 0.7, a: 0.05, g: 0.14, vib: 0.18, vibRate: 22 }); for (let n = 0; n < 6; n++) coin(i, o, t + 0.4 + n * 0.09, 0.06); },
+  burp: (i, o, t) => { i.tone(o, t, { f: 95, f2: 58, d: 1.1, a: 0.03, g: 0.4, type: 'sawtooth', lp: 620, vib: 0.22, vibRate: 24 }); i.noise(o, t, { d: 0.9, a: 0.05, g: 0.12, f: 380, q: 2 }); for (let n = 0; n < 8; n++) coin(i, o, t + 0.5 + n * 0.07, 0.06); },
+  peck: (i, o, t) => { for (let n = 0; n < 3; n++) i.noise(o, t + n * 0.09, { d: 0.03, g: 0.35, f: 1500, q: 5 }); coo(i, o, t + 0.35); },
+  cured: (i, o, t) => { SFX.pop(i, o, t); },
   // one signature per event
   'event:payday': (i, o, t) => { i.noise(o, t, { d: 0.05, g: 0.3, f: 2500, q: 2 }); i.vibes(o, t + 0.07, 88, 1, 0.16); for (let n = 0; n < 9; n++) coin(i, o, t + 0.3 + n * 0.08, 0.06, 1 + n * 0.03); },
   'event:cake': (i, o, t) => { i.tone(o, t, { f: 1500, f2: 260, d: 1.4, g: 0.11 }); i.noise(o, t + 1.55, { d: 0.25, g: 0.45, type: 'lowpass', f: 1100, f2: 180 }); chord(i, o, t + 1.75, [72, 76, 79, 84], 0.09); },
@@ -211,6 +227,20 @@ const SFX = {
   'event:snitch': (i, o, t) => { i.tone(o, t, { f: 1900, f2: 2500, d: 0.5, a: 0.1, g: 0.08, type: 'sawtooth', lp: 4000 }); i.noise(o, t + 0.6, { d: 0.1, g: 0.2, f: 1500, q: 2 }); [60, 60, 67].forEach((m, n) => i.brass(o, t + 0.8 + n * 0.16, m, n === 2 ? 0.7 : 0.1, 0.1)); },
   'event:tiny': (i, o, t) => { for (let n = 0; n < 6; n++) i.tone(o, t + n * 0.1, { f: 300 * 1.28 ** n, f2: 240 * 1.28 ** n, d: 0.1, g: 0.15, type: 'triangle' }); squeak(i, o, t + 0.75, 1900, 0.1); },
   'event:goose': (i, o, t) => { [0, 0.35, 0.7].forEach((d) => { i.noise(o, t + d, { d: 0.06, g: 0.25, f: 500, q: 2 }); }); honk(i, o, t + 1.2, 330, 0.25, 0.26); honk(i, o, t + 1.6, 370, 0.5, 0.28); },
+  'event:disco': (i, o, t) => { for (let n = 0; n < 20; n++) { const at = t + n * 0.24; if (n % 2 === 0) i.kick(o, at, 0.5); else i.noise(o, at, { d: 0.05, g: 0.14, type: 'highpass', f: 7000 }); i.bass(o, at + 0.12, n % 2 ? 48 : 36, 0.1, 0.3); if (n % 4 === 3) claps(i, o, at, 6, 0.04, 0.12); } [72, 75, 79, 75, 77, 74, 72].forEach((m, n) => i.brass(o, t + 0.96 + n * 0.24, m, 0.1, 0.07)); },
+  'event:toast': (i, o, t) => { i.noise(o, t + 0.5, { d: 0.06, g: 0.4, f: 700, q: 1 }); for (let n = 0; n < 7; n++) i.noise(o, t + 0.75 + n * 0.15, { d: 0.02, g: 0.2, f: 2600, q: 7 }); },
+  'event:horse': (i, o, t) => { for (let n = 0; n < 6; n++) i.tone(o, t + n * 0.17, { f: n % 2 ? 760 : 940, f2: 500, d: 0.05, g: 0.2, type: 'triangle' }); neigh(i, o, t + 1.2); },
+  'event:kevin': (i, o, t) => { chord(i, o, t, [72, 76, 79], 0.02); for (let n = 0; n < 5; n++) i.noise(o, t + 0.6 + n * 0.14, { d: 0.05, g: 0.4, f: 900, q: 1 }); i.tone(o, t + 1.5, { f: 280, f2: 200, d: 0.5, g: 0.14, type: 'sawtooth', lp: 900 }); },
+  'event:upside': (i, o, t) => { i.tone(o, t, { f: 220, f2: 880, d: 0.6, g: 0.15, vib: 0.1 }); i.tone(o, t + 0.6, { f: 880, f2: 160, d: 0.8, g: 0.15, vib: 0.1 }); SFX.creak(i, o, t + 0.3); },
+  'event:bighead': (i, o, t) => { for (let n = 0; n < 5; n++) i.tone(o, t + n * 0.14, { f: 160 * 1.2 ** n, f2: 230 * 1.2 ** n, d: 0.13, g: 0.17, type: 'triangle' }); boing(i, o, t + 0.75, 110, 0.24); },
+  'event:pigeon': (i, o, t) => { for (let n = 0; n < 7; n++) i.noise(o, t + n * 0.11, { d: 0.07, a: 0.03, g: 0.2, f: 520, q: 1 }); coo(i, o, t + 1.1); coo(i, o, t + 2.3, 0.12); },
+  'event:pie': (i, o, t) => { i.tone(o, t, { f: 1300, f2: 400, d: 1, g: 0.12 }); i.noise(o, t + 1.05, { d: 0.35, g: 0.6, type: 'lowpass', f: 1500, f2: 150 }); trombone(i, o, t + 1.5, [55, 50], 0.12); },
+  'event:sneeze': (i, o, t) => { [0.2, 0.9, 1.6].forEach((d, n) => i.tone(o, t + d, { f: 300 + n * 90, f2: 420 + n * 130, d: 0.42, a: 0.12, g: 0.13, type: 'sawtooth', lp: 1300, vib: 0.05, vibRate: 12 })); },
+  'event:chicken': (i, o, t) => { SFX.pop(i, o, t + 0.5); cluck(i, o, t + 0.8); cluck(i, o, t + 2); },
+  'event:potato': (i, o, t) => { i.tone(o, t, { f: 1200, f2: 300, d: 0.9, g: 0.1 }); i.kick(o, t + 1, 0.4); for (let n = 0; n < 8; n++) SFX.tick(i, o, t + 1.3 + n * 0.3); i.noise(o, t + 1.2, { d: 2.5, a: 0.1, g: 0.05, type: 'highpass', f: 5000 }); },
+  'event:cow': (i, o, t) => { i.tone(o, t, { f: 1500, f2: 230, d: 2.9, g: 0.12 }); moo(i, o, t + 1.2, 1.5, 0.12); },
+  'event:soup': (i, o, t) => { i.kick(o, t + 0.6, 0.6); i.tone(o, t + 0.6, { f: 190, d: 1.6, g: 0.2, type: 'triangle' }); i.tone(o, t + 0.6, { f: 523, d: 1.1, g: 0.09 }); for (let n = 0; n < 15; n++) i.tone(o, t + 1.1 + n * 0.15, { f: rand(160, 320), f2: rand(400, 700), d: 0.08, g: 0.11 }); },
+  'event:blackhole': (i, o, t) => { i.tone(o, t, { f: 240, f2: 30, d: 3.6, a: 0.3, g: 0.3, type: 'sawtooth', lp: 500, vib: 0.05, vibRate: 4 }); i.noise(o, t, { d: 3.4, a: 0.8, g: 0.2, f: 2500, f2: 200, q: 2 }); },
   'event:tax': (i, o, t) => { [48, 47, 44].forEach((m, n) => i.brass(o, t + n * 0.3, m, n === 2 ? 1 : 0.2, 0.15)); i.kick(o, t + 1.7, 0.6); i.noise(o, t + 1.7, { d: 0.08, g: 0.4, f: 700, q: 1 }); SFX.coinLost(i, o, t + 1.95); },
   'event:water': (i, o, t) => { splash(i, o, t, 0.2); i.noise(o, t + 0.2, { d: 2.4, a: 0.6, g: 0.16, type: 'lowpass', f: 350, f2: 1300 }); for (let n = 0; n < 14; n++) i.tone(o, t + 0.5 + n * 0.13, { f: rand(200, 420), f2: rand(500, 900), d: 0.07, g: 0.08 }); },
   'event:robin': (i, o, t) => { [62, 67, 67, 71, 74].forEach((m, n) => i.brass(o, t + [0, 0.17, 0.34, 0.45, 0.6][n], m, n === 4 ? 0.6 : 0.12, 0.09)); i.noise(o, t + 1.3, { d: 0.25, a: 0.02, g: 0.2, f: 1200, f2: 4000, q: 3 }); i.tone(o, t + 1.56, { f: 190, d: 0.4, g: 0.2, type: 'triangle', vib: 0.1, vibRate: 30 }); },
@@ -313,7 +343,7 @@ export function soundsFor(x, info = {}) {
     case 'event': return [`event:${x.id}`];
     case 'coins':
       // These arrive together with a louder sound that already covers them.
-      if (['payday', 'cake', 'ducks', 'refund', 'goose', 'tax', 'death', 'fake'].includes(x.why)) return [];
+      if (['payday', 'cake', 'ducks', 'refund', 'goose', 'tax', 'death', 'fake', 'disco', 'toast', 'potato', 'cow', 'soup', 'blackhole', 'burp'].includes(x.why)) return [];
       return [x.d < 0 ? 'coinLost' : x.d > 2 ? 'coins' : 'coin'];
     case 'move': return x.why === 'gift' ? ['slide'] : [];
     case 'caught': return ['coin'];

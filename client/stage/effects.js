@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { TABLE, PUPPET, SEAT_RADIUS, buttonXs, seatAngle } from '/shared/layout.js';
 import {
   FAT, TXT, ball, block, chrome, coin, coinGeometry, disposeProps, disposeTree, duckGeometry, duckMaterial, felt, gold, group, makeAnvil, makeArrow,
-  makeBoat, makeBottle, makeCake, makeCrown, makeGiantHand, makeGoose, makeMegaphone, makeRobinHat, makeShoe, makeStamp, makeTill, makeUmbrella,
+  makeBoat, makeBottle, makeCake, makeCauldron, makeChickenBits, makeCow, makeCrown, makeCustard, makeDiscoBall, makeHorse, makePie, makePigeon, makePotato, makeSlice, makeToaster, makeGiantHand, makeGoose, makeMegaphone, makeRobinHat, makeShoe, makeStamp, makeTill, makeUmbrella,
   mat, mesh, rod, sign, signTexture, sprite, wrap,
 } from './props.js';
 
@@ -124,6 +124,7 @@ export function createEffects(ctx) {
     for (const p of ctx.puppets.values()) {
       if (!p.offset) continue;
       p.offset.pos.set(0, 0, 0); p.offset.rot.set(0, 0, 0); p.offset.scale = 1; p.offset.visible = true;
+      p.headScale = 1;
       if (p.fxFace) { p.expression = null; p.fxFace = false; }
     }
     for (const [o, b] of bases) { o.position.copy(b.p); o.rotation.copy(b.r); }
@@ -575,6 +576,243 @@ export function createEffects(ctx) {
       } };
     },
 
+    disco(e, g) {
+      const ball_ = makeDiscoBall(), S = seats(), last = {};
+      g.add(ball_); ball_.scale.setScalar(1.15);
+      const lights = Array.from({ length: 12 }, (_, i) => {
+        const m = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), new THREE.MeshBasicMaterial({ color: PARTY[i % PARTY.length], transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+        m.rotation.x = -PI / 2; g.add(m); return m;
+      });
+      const beams = [0, 1, 2, 3].map((i) => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.5, 4.4, 20, 1, true).translate(0, -2.2, 0), new THREE.MeshBasicMaterial({ color: PARTY[i * 2 % 7], transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); g.add(m); return m; });
+      let party = false;
+      return { update(t, dt, out, ev) {
+        const on = smooth(prog(t, 0.6, 1.4)) * (1 - out);
+        ball_.position.y = lerp(6.5, 3.35, outBounce(prog(t, 0, 1.2))) + out * 4; ball_.rotation.y = t * 1.3;
+        lights.forEach((m, i) => { const a = i * 2.4 + t * (i % 2 ? 0.9 : -0.7), table = i % 3 === 0, r = table ? 1.1 + sin(t + i) * 0.5 : 2.6 + (i % 4) * 0.5; m.position.set(cos(a) * r, table ? TABLE.y + 0.012 : 0.03, sin(a) * r); m.material.opacity = 0.95 * on; m.scale.setScalar(0.8 + sin(t * 8 + i) * 0.25); });
+        beams.forEach((m, i) => { m.position.set(0, ball_.position.y, 0); m.rotation.set(0.75 + sin(t * 1.4 + i) * 0.25, i * PI / 2 + t * 0.8, 0, 'YXZ'); m.material.opacity = 0.13 * on; });
+        if (on) lampWant = [0, 3, 0, 14 * on, PARTY[floor(t * 4) % PARTY.length]];
+        const done = ev.data.won;
+        for (const p of state.players) {
+          if (p.missing) continue;
+          const n = ev.data.moves?.[p.id] ?? 0, l = (last[p.id] ??= { n, go: 0 });
+          if (n > l.n) l.go = 1;
+          l.n = n; l.go = max(0, l.go - dt * 1.5);
+          const go = done ? (done.includes(p.id) ? 1 : 0) : l.go, b = t * 13 + p.seat;
+          nudge(p.id, { y: abs(sin(b)) * 0.22 * go, rz: sin(b) * 0.2 * go * (mine(p.id) ? 0.3 : 1), ry: mine(p.id) ? 0 : sin(b * 0.5) * 0.5 * go });
+          if (done) face(p.id, done.includes(p.id) ? 'happy' : 'worried'); else if (go) face(p.id, 'happy');
+        }
+        if (done && !party) { party = true; if (!out) for (const id of done) { head(id, v1); burst(v1, 26, { color: PARTY, into: flakes, size: 0.09, speed: 2.6, up: 1.5, g: 3, life: 2 }); } }
+      } };
+    },
+
+    toast(e, g) {
+      const toaster = makeToaster(), pop = (e.data.popAt - e.at) / 1000;
+      g.add(toaster);
+      const list = state.players.map((p) => { const s = makeSlice(e.data.slices?.[p.id] ?? 0); g.add(s); return { id: p.id, s }; });
+      let popped = false;
+      return { update(t, dt, out) {
+        const f = t - pop, y = 1.92;
+        toaster.position.y = lerp(7, y, outBounce(prog(t, 0, 0.7))) + max(0, sin(clamp(f * 3) * PI)) * 0.35 + (f < 0 && t > 0.8 ? abs(sin(t * 34)) * 0.025 : 0) + smooth(prog(f, 1.2, 2)) * 6;
+        toaster.rotation.y = facing(toaster.position);
+        toaster.userData.lever.position.y = f < 0 ? lerp(0.62, 0.24, prog(t, 0.7, 0.9)) : 0.62;
+        for (const b of toaster.userData.bread) { b.position.y = f < 0 ? lerp(0.6, 0.36, prog(t, 0.7, 0.9)) : 0.3; b.visible = f < 0; }
+        if (f >= 0 && !popped) { popped = true; if (f < 0.5) { shake(0.25); burst(v1.set(0, y + 0.9, 0), 22, { color: ['#6b4a2a', '#e8b566', '#fff3d0'], size: 0.12, speed: 2.2, up: 1.4 }); } }
+        for (const { id, s } of list) {
+          s.visible = f > 0;
+          wear(id, HAT[player(id)?.char] ?? 0.42, v1);
+          const k = prog(f, 0, 0.95);
+          s.position.set(lerp(0, v1.x, k), lerp(y + 0.6, v1.y, k) + sin(k * PI) * 2.2, lerp(0, v1.z, k));
+          s.rotation.set((1 - k) * 12, facing(s.position), k >= 1 ? sin(t * 3 + s.position.x) * 0.08 : 0);
+          s.scale.setScalar((mine(id) ? 0.7 : 1) * (1 - out));
+          if (k >= 1) face(id, e.data.slices?.[id] ? 'happy' : 'worried'); else if (f > 0) face(id, 'shock');
+        }
+      } };
+    },
+
+    horse: () => ({ update() {} }), // the horse outlives its event, see below
+    pigeon: () => ({ update() {} }), // so does management
+    kevin(e, g) {
+      const big = sign(2.5, 1.35, signTexture(1000, 540, (q, w, h) => {
+        q.fillStyle = '#2f8be0'; q.fillRect(0, 0, w, h); q.fillStyle = '#fff'; q.fillRect(28, 170, w - 56, h - 200); q.textAlign = 'center';
+        q.font = `64px ${FAT}`; q.fillText('HELLO, MY NAME IS', w / 2, 112); q.fillStyle = '#1c1710'; q.font = `220px ${FAT}`; q.fillText('KEVIN', w / 2, 430);
+      }));
+      g.add(big);
+      return { update(t, dt, out) {
+        front(0.6, lerp(6, 2.9, outBack(prog(t, 0, 0.5))) + out * 4, big.position);
+        big.rotation.set(0, facing(big.position), -0.06 + sin(t * 2) * 0.03); big.scale.setScalar(0.85);
+        for (const p of state.players) face(p.id, t < 1.6 ? 'happy' : 'worried');
+      } };
+    },
+    upside(e, g) {
+      const board = sign(1.7, 1.2, signTexture(680, 480, (q, w, h) => {
+        q.fillStyle = '#d8a565'; q.fillRect(0, 0, w, h); q.fillStyle = '#1c1710'; q.textAlign = 'center'; q.font = `80px ${FAT}`; q.fillText('THIS WAY UP', w / 2, 125);
+        for (const x of [190, 490]) { q.beginPath(); q.moveTo(x, 170); q.lineTo(x + 85, 285); q.lineTo(x + 32, 285); q.lineTo(x + 32, 420); q.lineTo(x - 32, 420); q.lineTo(x - 32, 285); q.lineTo(x - 85, 285); q.fill(); }
+      }));
+      g.add(board);
+      return { update(t, dt, out) {
+        front(0.7, 2.75, board.position); board.rotation.set(0, facing(board.position), sin(t * 3) * 0.08);
+        board.scale.setScalar(max(0.001, outBack(prog(t, 0, 0.4)) * (1 - out)));
+        for (const p of state.players) { face(p.id, 'shock'); nudge(p.id, { y: abs(sin(t * 9 + p.seat)) * 0.08 * (1 - prog(t, 1.5, 3)) }); }
+      } };
+    },
+    bighead: () => { let done = false; return { update(t) { if (!done && t > 0.4) { done = true; if (t < 1.4) for (const p of state.players) { head(p.id, v1); burst(v1, 9, { color: ['#fff', '#ffd9ec', '#ffcd1c'], size: 0.2, speed: 1.9 }); } } } }; },
+
+    pie(e, g) {
+      const pie = makePie(), from = new THREE.Vector3();
+      g.add(pie);
+      let hit = false;
+      return { update(t) {
+        if (mine(e.p)) { v1.copy(ctx.camera.position); v1.y -= 0.1; } else head(e.p, v1);
+        from.set(-v1.x * 0.9, 3.1, -v1.z * 0.9); // from the far side of the room, like all good pies
+        const k = prog(t, 0.55, 1.1), l = hypot(v1.x, v1.z) || 1;
+        v1.x -= (v1.x / l) * 0.5; v1.z -= (v1.z / l) * 0.5;
+        pie.position.lerpVectors(from, v1, k * k); pie.position.y += sin(k * PI) * 0.5;
+        pie.rotation.set(0, Math.atan2(v1.x - from.x, v1.z - from.z), 0, 'YXZ'); pie.rotateX(PI / 2 * smooth(prog(t, 0.3, 0.6)));
+        pie.scale.setScalar(lerp(0.01, 1.15, outBack(prog(t, 0, 0.35)))); pie.visible = k < 1;
+        face(e.p, k < 1 ? 'shock' : 'worried');
+        if (k >= 1 && !hit) { hit = true; if (t < 1.7) { shake(0.35); burst(v1, 40, { color: ['#ffe39a', '#fff4cf', '#e9b94f', '#c9813a'], size: 0.15, speed: 2.8, g: 6, life: 1.3, drag: 0.6 }); } }
+        if (k >= 1) nudge(e.p, { fwd: -0.45 * Math.exp(-(t - 1.1) * 3), rx: mine(e.p) ? 0 : -0.35 * Math.exp(-(t - 1.1) * 3) });
+      } };
+    },
+
+    sneeze(e) {
+      const blow = (e.data.blowAt - e.at) / 1000;
+      let blown = false;
+      return { update(t, dt, out) {
+        const f = t - blow, p = pup(e.p), me_ = mine(e.p);
+        if (f < 0) { // ah... aah... AAAH...
+          const n = floor(prog(t, 0.1, blow) * 3), up = prog((t - 0.1) % (blow / 3), 0, 0.45);
+          const k = (n + up) / 3;
+          nudge(e.p, { fwd: -0.35 * k, rx: me_ ? 0 : -0.5 * k, y: 0.1 * k + (k > 0.8 ? sin(t * 60) * 0.02 : 0) });
+          if (p) p.headScale = 1 + 0.75 * k;
+          face(e.p, up > 0.6 ? 'shock' : 'worried');
+          for (const q of state.players) if (q.id !== e.p) face(q.id, k > 0.5 ? 'shock' : 'hush');
+          return;
+        }
+        const d = Math.exp(-f * 3.5) * (1 - out);
+        nudge(e.p, { fwd: 0.75 * d, rx: me_ ? 0 : 0.75 * d });
+        face(e.p, f < 0.5 ? 'shout' : 'worried');
+        head(e.p, v1); const l = hypot(v1.x, v1.z) || 1, dx = -v1.x / l, dz = -v1.z / l;
+        if (f < 0.45) for (let i = 0; i < (low ? 3 : 7); i++) { const s = rr(4, 8), w = rr(-0.6, 0.6); puffs.add({ x: v1.x + dx * 0.5, y: v1.y - 0.25, z: v1.z + dz * 0.5, vx: (dx - dz * w) * s, vz: (dz + dx * w) * s, vy: rr(-0.8, 1), size: rr(0.06, 0.2), life: 1.2, drag: 1.4, g: 1, puff: true, color: any(['#c9f0a0', '#e9ffd6', '#a7dc7a']) }); }
+        if (!blown) { blown = true; if (f < 0.5) shake(0.6); }
+        for (const q of state.players) if (q.id !== e.p) { nudge(q.id, { fwd: -0.5 * d, rx: mine(q.id) ? 0 : -0.45 * d }); face(q.id, f < 1.5 ? 'shock' : 'worried'); }
+      } };
+    },
+
+    chicken(e, g) {
+      const egg = ball(mat('#fff6e2', { roughness: 0.35 }), [0.15, 0.2, 0.15]);
+      g.add(egg);
+      let puffed = false;
+      return { update(t, dt, out) {
+        if (!puffed && t > 0.5) { puffed = true; if (t < 1.3) { head(e.p, v1); burst(v1, 24, { color: ['#fff', '#fbf6ea', '#ffe9b0'], into: flakes, size: 0.13, speed: 2.4, g: 1.6, life: 2 }); burst(v1, 12, { size: 0.24 }); } }
+        const [x, z] = beside(seatOf(e.p), 1.4), k = t - 2.2; // it also lays an egg, for tax purposes
+        egg.visible = k > 0; egg.scale.set(0.15, 0.2, 0.15).multiplyScalar(outBack(prog(k, 0, 0.3)) * (1 - out) + 0.001);
+        egg.position.set(x, TABLE.y + 0.17 + max(0, sin(prog(k, 0, 0.35) * PI)) * 0.3, z); egg.rotation.z = sin(t * 5) * 0.2;
+        if (t > 0.5) nudge(e.p, { y: abs(sin(t * 8)) * 0.1, rx: mine(e.p) ? 0 : max(0, sin(t * 4)) * 0.3 });
+        face(e.p, 'shock');
+      } };
+    },
+
+    potato(e, g) {
+      const s = makePotato(), a = new THREE.Vector3(), b = new THREE.Vector3(), cold = new THREE.Color('#b07a3e'), hot = new THREE.Color('#ff3a14');
+      g.add(s);
+      const hold = (id, o) => { const [x, z] = at(seatOf(id), mine(id) ? 1.6 : 1.85); return o.set(x, mine(id) ? 1.95 : 2.12, z); };
+      let gone = false, beat = 0;
+      return { update(t, dt, out, ev) {
+        const d = ev.data, since = (now() - d.tossedAt) / 1000;
+        hold(d.by, b);
+        if (d.boom) {
+          s.visible = false;
+          if (!gone) { gone = true; if (now() - d.boomAt < 700) { shake(0.85); burst(b, 40, { color: ['#3a322c', '#6b5a48', '#1c1710'], size: 0.36, speed: 2.8, life: 1.8 }); burst(b, 34, { color: ['#f6e3b0', '#fff3d0', '#b07a3e'], size: 0.11, speed: 4.5, g: 8, life: 1.4, drag: 0.4 }); burst(b, 26, { color: ['#ffd23a', '#ff5a1f'], into: sparks, size: 0.07, speed: 5, g: 6 }); } }
+          const w = (now() - d.boomAt) / 1000;
+          nudge(d.by, { fwd: -0.5 * Math.exp(-w * 3), rz: sin(w * 22) * 0.2 * Math.exp(-w * 2) }); face(d.by, w < 1 ? 'shock' : 'worried');
+          return;
+        }
+        if (d.from) hold(d.from, a); else a.set(b.x * 0.3, 7, b.z * 0.3);
+        const k = prog(since, 0, d.from ? 0.42 : 1.1);
+        s.position.lerpVectors(a, b, k); if (d.from) s.position.y += sin(k * PI) * 1.1;
+        else s.position.y = lerp(7, b.y, outBounce(k));
+        beat += dt * (5 + min(t, 14) * 0.9);
+        const pulse = 0.5 + 0.5 * sin(beat);
+        s.position.y += k >= 1 ? sin(t * 23) * 0.035 : 0;
+        s.rotation.set(since * (k < 1 ? 16 : 0.6), t * 2, sin(t * 19) * 0.15); s.scale.setScalar((1.25 + pulse * 0.28) * (1 - out));
+        s.userData.skin.color.copy(cold).lerp(hot, pulse * 0.8); s.userData.skin.emissive.copy(hot); s.userData.skin.emissiveIntensity = pulse * 0.4;
+        s.userData.spark.scale.setScalar(0.05 * rr(0.6, 1.6));
+        if (Math.random() < dt * 22) { s.userData.spark.getWorldPosition(v1); burst(v1, 1, { color: '#ffd23a', into: sparks, size: 0.035, speed: 1.4, g: 4, life: 0.5 }); }
+        lampWant = [s.position.x, s.position.y + 0.5, s.position.z, 5 * pulse + 2, '#ff7a2a'];
+        for (const p of state.players) face(p.id, p.id === d.by ? 'shout' : 'worried');
+        if (k >= 1) nudge(d.by, { y: abs(sin(t * 15)) * 0.09, rz: sin(t * 30) * 0.05 });
+      }, end() { s.userData.skin.dispose(); } };
+    },
+
+    cow(e, g) {
+      const c = makeCow(), land = (e.data.landAt - e.at) / 1000, id = e.data.hit;
+      const dark = mesh(new THREE.CircleGeometry(0.62, 32), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.45, depthWrite: false }), { r: [-PI / 2, 0, 0], cast: false });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 1, 6, 28, 1, true).translate(0, 3, 0), new THREE.MeshBasicMaterial({ color: '#9dff8a', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+      g.add(c.group, dark, beam);
+      let hit = false;
+      return { update(t, dt, out) {
+        const f = t - land, me_ = mine(id), a0 = angle(seatOf(id)), a1 = a0 + (1 - smooth(prog(t, 0.3, land - 0.7))) * 9;
+        const R = me_ ? 1.35 : SEAT_RADIUS, squash = f > 0 ? Math.exp(-f * 4) * cos(f * 17) * 0.4 : -0.12;
+        // The shadow goes round the table choosing, then settles on somebody.
+        dark.position.set(cos(a1) * R, me_ || R < 2 ? TABLE.y + 0.014 : 2.98, sin(a1) * R); dark.visible = f < 0;
+        dark.material.opacity = 0.2 + 0.35 * prog(t, 0, land); dark.scale.setScalar(lerp(0.6, 1.1, prog(t, 0, land)));
+        const top = me_ ? TABLE.y : 1.98, up = smooth(prog(f, 2, 3)) * 6;
+        const fall = prog(f, -0.75, 0);
+        c.group.visible = f > -0.75;
+        c.group.position.set(cos(a0) * R, lerp(8, top, fall * fall) + up, sin(a0) * R);
+        c.group.rotation.set(f < 0 ? (1 - fall) * 5 : 0, facing(c.group.position) + (me_ ? 0.6 : 0.9) + up * 1.4, f < 0 ? (1 - fall) * 2 : sin(f * 3) * 0.04);
+        const s = me_ ? 0.72 : 0.95; c.group.scale.set(s * (1 + squash * 0.6), s * (1 - squash), s * (1 + squash * 0.6));
+        c.legs.forEach((l, i) => { l.rotation.z = f < 0 || up ? sin(t * 14 + i * 2) * 0.5 : (i % 2 ? -1 : 1) * 0.25; });
+        c.head.rotation.set(sin(f * 5) * 0.12, sin(f * 1.7) * 0.5, 0);
+        beam.position.set(c.group.position.x, top, c.group.position.z); beam.material.opacity = 0.3 * prog(f, 1.6, 2) * (1 - prog(f, 2.9, 3.2)) * (1 - out);
+        if (f >= 0 && !hit) { hit = true; if (f < 0.6) { shake(0.8); burst(v1.set(cos(a0) * R, top + 0.1, sin(a0) * R), 30, { color: ['#fff3d0', '#d9c9a0', '#fff'], size: 0.28, speed: 2.8, up: 0.5 }); } }
+        if (f >= 0 && !me_) nudge(id, { scale: lerp(0.62, 1, smooth(prog(f, 2.1, 2.7))) * (1 - squash * 0.2), y: 0.36 * (1 - smooth(prog(f, 2.1, 2.7))) });
+        for (const p of state.players) face(p.id, p.id === id ? (f < 0 ? 'worried' : 'shout') : f < 0 ? 'worried' : 'shock');
+      } };
+    },
+
+    soup(e, g) {
+      const pot = makeCauldron(), serve = (e.data.serveAt - e.at) / 1000;
+      g.add(pot);
+      let clang = false;
+      return { update(t, dt, out) {
+        const y = 1.72, f = t - serve;
+        pot.position.y = lerp(7, y, outBounce(prog(t, 0, 0.9))) + smooth(prog(f, 1.8, 2.7)) * 6 + out * 3;
+        if (t > 0.35 && !clang) { clang = true; if (t < 1) shake(0.35); }
+        const a = t * 3.4, { ladle, bits } = pot.userData;
+        ladle.position.set(cos(a) * 0.4, 0.75, sin(a) * 0.4); ladle.rotation.set(sin(a) * 0.3, 0, -cos(a) * 0.3);
+        for (const b of bits) { const k = b.userData.a + t * 1.6; b.position.set(cos(k) * 0.55, 0.83 + sin(t * 5 + k * 3) * 0.045, sin(k) * 0.55); b.rotation.y = -k; }
+        if (Math.random() < dt * 9 && !out) puffs.add({ x: rr(-0.5, 0.5), y: pot.position.y + 0.95, z: rr(-0.5, 0.5), vy: rr(0.5, 0.9), size: rr(0.1, 0.2), life: 1.5, puff: true, color: any(['#fff3d0', '#ffd9a0']) });
+        for (const p of state.players) { if (f < 0) nudge(p.id, { fwd: 0.18 * smooth(prog(t, 1, 1.8)) * (mine(p.id) ? 0 : 1) }); face(p.id, f < 0 ? 'hush' : p.id === state.players[0].id || p.seat % 2 ? 'happy' : 'worried'); }
+        if (f > 0 && f < 0.3 && Math.random() < dt * 60) burst(v1.set(0, pot.position.y + 0.9, 0), 4, { color: '#e8892b', size: 0.09, speed: 2.6, up: 1.5, g: 7 });
+      } };
+    },
+
+    blackhole(e, g) {
+      const burp = (e.data.burpAt - e.at) / 1000;
+      const hole = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 24), new THREE.MeshBasicMaterial({ color: '#030108' }));
+      const rings = [['#ff9a3c', 0.72, 0.1], ['#ffd98a', 0.9, 0.05], ['#b06aff', 1.08, 0.035]].map(([color, r, w]) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, w, 10, 60), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, toneMapped: false })); m.scale.z = 0.3; g.add(m); return m; });
+      const eyes = new THREE.Group(); // it has eyes. Nobody asked.
+      for (const s of [1, -1]) eyes.add(ball(mat('#fffbe8', { emissive: '#fffbe8', emissiveIntensity: 0.5 }), 0.12, [s * 0.17, 0.1, 0.44]), ball(mat('#0a0806'), 0.06, [s * 0.17, 0.1, 0.54]));
+      hole.add(eyes); g.add(hole);
+      let burped = false;
+      return { update(t, dt, out, ev) {
+        const f = t - burp, full = prog(t, 0.6, burp), s = outBack(prog(t, 0, 0.6)) * (1 + full * 0.35 + (f > -0.7 && f < 0 ? sin(t * 45) * 0.06 : 0)) * (1 - smooth(prog(f, 1.6, 2.3))) * (1 - out) + 0.001;
+        hole.position.set(0, 3.2, 0); hole.scale.setScalar(s * (f > 0 ? 1 + Math.exp(-f * 5) * 0.5 : 1)); hole.rotation.y = facing(hole.position); eyes.scale.y = t % 2.6 < 0.12 ? 0.1 : 1;
+        rings.forEach((m, i) => { m.position.copy(hole.position); m.rotation.set(PI / 2 + 0.35 + sin(t + i) * 0.06, 0, 0); m.scale.set(s, s, s * 0.3); m.rotation.z = t * (3 - i); });
+        const pull = smooth(prog(t, 0.5, 1.6)) * (1 - smooth(prog(f, -0.1, 0.25)));
+        if (pull > 0.05) {
+          for (const p of state.players) { nudge(p.id, { fwd: 0.4 * pull, y: (0.3 + sin(t * 9 + p.seat * 2) * 0.05) * pull, rx: mine(p.id) ? 0 : 0.35 * pull, scale: mine(p.id) ? 1 : 1 + 0.12 * pull }); face(p.id, 'shock'); }
+          for (let i = 0; i < 2; i++) if (Math.random() < dt * 40) { const a = rr(0, TAU), r = rr(2, 3.4), y = rr(1.5, 4.2); sparks.add({ x: cos(a) * r, y, z: sin(a) * r, vx: -cos(a) * r * 1.7 - sin(a) * 1.5, vz: -sin(a) * r * 1.7 + cos(a) * 1.5, vy: (3.2 - y) * 1.7, size: 0.045, life: 0.6, color: any(['#ffd98a', '#b06aff', '#fff']) }); }
+          shake(0.03);
+        }
+        const to = ev.data.to;
+        if (to && !burped) { burped = true; if (f < 0.8) { shake(0.5); head(to, v1); for (let i = 0; i < 26; i++) puffs.add({ x: 0, y: 3.1, z: 0, vx: v1.x * rr(0.8, 2.2) + rr(-0.6, 0.6), vz: v1.z * rr(0.8, 2.2) + rr(-0.6, 0.6), vy: rr(-1, 0.6), size: rr(0.1, 0.25), life: 1, drag: 1.2, puff: true, color: any(['#b06aff', '#6a3fd0', '#ffd98a']) }); } }
+        if (to) for (const p of state.players) face(p.id, p.id === to ? 'happy' : 'worried');
+      } };
+    },
+
     hotseat: () => ({ update() {} }), // flames follow state.hot, see below
     twice(e, g) {
       const s = [0, 1].map(() => { const q = sprite(timesTwo(), 1.7); g.add(q); return q; });
@@ -668,6 +906,101 @@ export function createEffects(ctx) {
     }, fx(f) {
       if (f.k === 'bite' || f.k === 'gooseBroke') { target = f.p; bite = time; honk = 0.5; if (f.k === 'bite') { pile(f.p, v1); burst(v1, 9, { color: '#fbf6ea', into: flakes, size: 0.09, speed: 1.6, g: 2, life: 1.3 }); shake(0.15); } }
       if (f.k === 'gooseLeaves' && G) { G.group.getWorldPosition(v1); v1.y += 0.8; burst(v1, 16, { color: '#fbf6ea', into: flakes, size: 0.1, speed: 1.4, g: 1.4, life: 2 }); }
+    }, drop });
+  }
+
+  // ---- the horse. It walks round the room. It has no further information.
+  {
+    let H = null, on = 0, a = 0, chew = 0;
+    const drop = () => { if (H) disposeTree(H.group); H = null; on = 0; };
+    lasting.push({ update(dt) {
+      const here = (state?.lap?.horse ?? 0) > 0;
+      if (!here && !H) return;
+      if (!H) { H = makeHorse(); root.add(H.group); const c = ctx.camera.position; a = Math.atan2(-c.z, -c.x) - 0.42; const e = state.events?.find((x) => x.id === 'horse'); on = e ? 0 : 1; }
+      on = clamp(on + (here ? dt / 1.6 : -dt / 1.2));
+      if (!here && !on) return drop();
+      a += dt * 0.09; chew += dt;
+      const R = min(roomRadius() - 0.75, 3.95), x = cos(a) * R, z = sin(a) * R, k = smooth(on);
+      H.group.position.set(x, (1 - k) * -4 + abs(sin(time * 3.4)) * 0.03, z); // it comes up through the floor, as horses do
+      H.group.scale.setScalar(1.4);
+      // Mostly walks along the wall, turning in to look over people's shoulders.
+      const look = prog(sin(time * 0.45), 0.1, 0.5) * 0.9 + (state.events?.some((x) => x.id === 'horse') ? 0.6 : 0);
+      H.group.rotation.y = -a + clamp(look) * -PI / 2;
+      H.legs.forEach((l, i) => { l.rotation.x = sin(time * 3.4 + (i % 3 ? PI : 0)) * 0.3; });
+      H.head.rotation.set(0.12 + sin(time * 1.1) * 0.1, sin(time * 0.6) * 0.35, sin(chew * 6) * 0.03);
+      H.teeth.position.x = sin(chew * 7) * 0.025; H.teeth.position.y = -0.29 - abs(sin(chew * 7)) * 0.03;
+      H.group.visible = hypot(ctx.camera.position.x - x, ctx.camera.position.z - z) > 1.9; // not in my face, thanks
+    }, drop });
+  }
+
+  // ---- the pigeon: arrives, waits, makes a decision, leaves without explaining it
+  {
+    let P = null, phase = '', t = 0, a = 0, dive = -1, pressed = false;
+    const spot = new THREE.Vector3(), start = new THREE.Vector3();
+    const drop = () => { if (P) disposeTree(P.group); P = null; phase = ''; dive = -1; };
+    lasting.push({ update(dt) {
+      const here = state?.pigeonNext || state?.pigeon;
+      if (!here && !P) return;
+      if (!P) { P = makePigeon(); P.group.scale.setScalar(1.35); root.add(P.group); phase = 'in'; t = 0; const c = ctx.camera.position; a = Math.atan2(c.z, c.x) + 0.9; start.set(cos(a) * 4, 4.6, sin(a) * 4); }
+      t += dt;
+      let flap = 0, y = TABLE.y, walk = 0, yaw = -a;
+      if (!here && phase !== 'out' && phase !== 'done') { phase = 'done'; t = 0; start.copy(P.group.position); }
+      if (phase === 'in') {
+        const k = smooth(prog(t, 0, 1.3)), R = 1.0;
+        P.group.position.set(lerp(start.x, cos(a) * R, k), lerp(start.y, TABLE.y, k), lerp(start.z, sin(a) * R, k));
+        flap = 1 - prog(t, 1.2, 1.4); yaw = Math.atan2(-cos(a), -sin(a)); if (t > 1.5) phase = 'walk';
+      } else if (phase === 'walk') { // paces about, stopping to consider
+        const go = state.pigeon || sin(time * 1.1) > -0.2 ? 1 : 0;
+        a += dt * 0.55 * go; walk = go; const R = state.pigeon ? 0.92 : 1.05;
+        P.group.position.set(cos(a) * R, y, sin(a) * R);
+        yaw = go ? -a : Math.atan2(-cos(a), -sin(a));
+      } else if (phase === 'done') {
+        const s = P.group.position;
+        if (dive >= 0) { ctx.buttonAt?.(dive, spot); const k = prog(t, 0, 0.22); s.set(lerp(start.x, spot.x, k), lerp(TABLE.y, 1.9, k) + sin(k * PI) * 0.5 - (k >= 1 ? 0.12 * Math.exp(-t * 4) : 0), lerp(start.z, spot.z, k)); flap = k < 1 ? 1 : 0; }
+        yaw = facing(s);
+        if (t > 1.9) { phase = 'out'; t = 0; start.copy(s); }
+      } else { const k = t / 1.2; P.group.position.set(start.x * (1 + k * 2.4), start.y + k * k * 4.5, start.z * (1 + k * 2.4) + k * 0.4); flap = 1; if (k > 1) return drop(); yaw = Math.atan2(start.x || 0.1, start.z || 0.1); }
+      const r = P.group.rotation; r.y += Math.atan2(sin(yaw - r.y), cos(yaw - r.y)) * min(1, dt * 9);
+      const bob = walk ? abs(sin(time * 7)) : 0;
+      P.head.position.z = 0.22 + bob * 0.09; P.head.rotation.set(0, phase === 'done' && dive < 0 ? sin(t * 14) * 0.6 : walk ? 0 : sin(time * 2.3) * 0.7, walk ? 0 : sin(time * 1.7) * 0.25);
+      P.legs.forEach((l, i) => { l.rotation.x = walk ? sin(time * 14 + i * PI) * 0.6 : flap ? 0.9 : 0; });
+      P.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * flap * (0.9 + sin(time * 34) * 0.9); });
+      if (state?.pigeon) for (const p of state.players) if (!p.missing) face(p.id, p.id === state.turn ? 'worried' : p.seat % 2 ? 'hush' : 'shock');
+    }, fx(f) {
+      if (f.k === 'peck') { dive = f.press ? 0 : -1; pressed = f.press; }
+      if ((f.k === 'press' || f.k === 'fake') && f.pigeon && pressed) dive = f.button ?? 0;
+      if (f.k === 'event' && f.id === 'pigeon') dive = -1;
+    }, drop });
+  }
+
+  // ---- things people are wearing: name badges, enormous heads, custard, chicken parts
+  {
+    const who = new Map();
+    let grow = 0;
+    const off = (w, k) => { if (w[k]) disposeTree(w[k]); w[k] = null; };
+    const drop = () => { for (const w of who.values()) for (const k of ['badge', 'pie', 'hen']) off(w, k); who.clear(); grow = 0; };
+    const badge = () => tex('kevin', () => signTexture(300, 190, (q, w, h) => { q.fillStyle = '#2f8be0'; q.fillRect(0, 0, w, h); q.fillStyle = '#fff'; q.fillRect(10, 62, w - 20, h - 74); q.textAlign = 'center'; q.font = `32px ${FAT}`; q.fillText('HELLO I AM', w / 2, 44); q.fillStyle = '#1c1710'; q.font = `76px ${FAT}`; q.fillText('KEVIN', w / 2, 148); }));
+    lasting.push({ update(dt) {
+      if (!state) { if (who.size) drop(); return; }
+      const lap = state.lap ?? {}, over = state.phase === 'over';
+      const since = (id, pid) => { const e = state.events?.find((x) => x.id === id && (!pid || x.p === pid)); return e ? (now() - e.at) / 1000 : 99; };
+      grow = clamp(grow + (lap.bighead && !over && since('bighead') > 0.4 ? dt * 1.6 : -dt * 1.6));
+      const big = grow <= 0 ? 0 : grow >= 1 ? 1 + sin(time * 2) * 0.02 : outBack(grow);
+      for (const p of state.players) {
+        const u = pup(p.id); if (!u) continue;
+        let w = who.get(p.id);
+        if (!w || w.u !== u) { if (w) for (const k of ['badge', 'pie', 'hen']) off(w, k); who.set(p.id, w = { u }); } // puppets are rebuilt when quality changes
+        if (big) u.headScale = (u.headScale ?? 1) * (1 + big * 0.8);
+        const want = {
+          badge: lap.kevin > 0 && since('kevin') > 0.6 + p.seat * 0.14 && !mine(p.id),
+          pie: p.pied > 0 && since('pie', p.id) > 1.1, hen: p.chicken > 0 && since('chicken', p.id) > 0.5,
+        };
+        for (const k of ['badge', 'pie', 'hen']) if (!want[k] && w[k]) { off(w, k); if (k !== 'badge') { head(p.id, v1); burst(v1, 12, { color: k === 'pie' ? '#ffe39a' : '#fff', size: 0.15, speed: 1.5, g: 3 }); } }
+        if (want.badge && !w.badge) { w.badge = mesh(new THREE.PlaneGeometry(0.42, 0.27), new THREE.MeshBasicMaterial({ map: badge(), side: THREE.DoubleSide, toneMapped: false }), { p: [0.02, 1.83, 0.42], r: [-0.16, 0, 0.06], cast: false }); u.root.add(w.badge); }
+        if (want.pie && !w.pie) { w.pie = makeCustard(); u.head.add(w.pie); }
+        if (want.hen && !w.hen) { w.hen = makeChickenBits(); u.head.add(w.hen); }
+        if (w.hen && state.phase === 'turn') nudge(p.id, { rx: mine(p.id) ? 0 : max(0, sin(time * 2.2 + p.seat)) ** 8 * 0.35 });
+      }
     }, drop });
   }
 
